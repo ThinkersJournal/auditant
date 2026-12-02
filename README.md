@@ -5,6 +5,8 @@ RFC 8785 canonical JSON (BLAKE3), an in-memory trail, and a SQLite-backed trail 
 JSON value; the RedactAnt derive is not built, so nothing here stops a secret landing in a body yet. The crate name `auditant` is reserved on
 crates.io (published 0.0.0); this repository has `publish = false`. The plan is `docs/DESIGN.md`; the work list is `ROADMAP.md`.
 
+Add `auditant` and `serde_json` (the example builds its record body with `serde_json::json!`) to `Cargo.toml`; the minimum Rust version is 1.94, edition 2024. The first build is slow because the crate pulls in PersistAnt and its SQL stack even for the in-memory trail. Put the snippet inside `fn main()`; `emit` and `verify` need no trait imports, `verify` returns an error that names the failing record, and `records` is a public field so a test can tamper with it. `MemTrail` works on every platform; only the SQLite trail is Linux only.
+
 ```rust
 use auditant::{verify, Event, MemTrail};
 use serde_json::json;

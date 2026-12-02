@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: first release (version allocated by pm-assist)
+
+The first published release (earlier entries were never published; crates.io held only the 0.0.0 placeholder). It contains:
+
+- The record chain: one BLAKE3 hash per record over RFC 8785 canonical JSON (`Record`, `Event`, `next_record`, `verify`).
+- `MemTrail`, an in-memory trail.
+- `SqliteTrail`, backed by SQLite through PersistAnt; `postgres` and `mysql` features for those server backends.
+- Signed checkpoints (Ed25519): `Checkpoint`, `CheckpointSigner`.
+- Segments and JSONL export/import: `Segment`, `segments`, `verify_segment`.
+- `typed_event`, building an event from a RedactAnt `#[derive(Redact)]` value (the recommended path). A hand-built `Event` body is stored as given.
+- Packaging: `publish = false` removed.
+
 ## 0.1.4 - 2026-12-02 (allocated by pm-assist; lock only: curve25519-dalek 5.0.0 to 5.1.0 for RUSTSEC-2026-0620; no code change)
 
 - Dependencies: `Cargo.lock` takes `curve25519-dalek` 5.1.0, the patched version. No source or API change.

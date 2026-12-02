@@ -10,7 +10,6 @@ readme = "README.md"
 keywords = ["audit", "audit-log", "tamper-evident", "hash-chain", "logging"]
 categories = ["cryptography", "data-structures"]
 exclude = ["HANDOFF.md", ".github/", ".coderipper.toml", ".gitattributes"]
-publish = false
 
 [dependencies]
 blake3 = "1.8.7"

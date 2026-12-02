@@ -15,6 +15,8 @@ Asked by pm-ants 2026-12-02 (PM GO). **auditant stays unpublished** (`publish = 
 
 ## Before the publish (PM)
 
+- **HELD** (CireSnave, board 534 answer B, as relayed by pm-ants 2026-12-02): see ROADMAP row 20.
+- Correction: the SQLite trail is not Linux only (`cargo test --test store`, 5 passed on Windows 2026-12-02; no platform `cfg` in `src/`). The trial transcript's "Linux only" line records the README as it then was.
 - `publish = false` stays until the PM lifts it. The README still says "Pre-release, unpublished" and the placeholder text; edit that at publish.
 - Version number is the PM's (this PR does not bump).
 - The backends CI job (postgres/mysql) was not run locally in this pass.

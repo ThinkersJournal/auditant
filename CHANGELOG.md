@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 - 2026-12-02 (allocated by pm-assist; lock only: curve25519-dalek 5.0.0 to 5.1.0 for RUSTSEC-2026-0620; no code change)
+
+- Dependencies: `Cargo.lock` takes `curve25519-dalek` 5.1.0, the patched version. No source or API change.
+
 ## 0.1.3 - 2026-11-26 (allocated by pm-assist; CI only: portfolio workflow pinned to coderipper 467fd259, 0.48.1; no code change; not breaking)
 
 ## 0.1.2 - 2026-11-25 (allocated by pm-assist; segments and export, rows 13/15/18/19)

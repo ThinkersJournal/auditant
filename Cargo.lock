@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "allocator-api2"
-version = "0.2.21"
+version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
+checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "android_system_properties"
@@ -34,9 +34,9 @@ dependencies = [
 
 [[package]]
 name = "arrayvec"
-version = "0.7.8"
+version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "asyncband"
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "auditant"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "blake3",
  "ed25519-dalek",
@@ -97,9 +97,9 @@ dependencies = [
 
 [[package]]
 name = "blake3"
-version = "1.8.7"
+version = "1.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d9e454fc11f76977dc803893aff6304ed33d6a26efae8696573bea74baa27ae"
+checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
 dependencies = [
  "arrayvec",
  "cc",
@@ -125,9 +125,9 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "byteorder"
-version = "1.5.0"
+version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "bytes"
@@ -143,9 +143,9 @@ checksum = "0a276d9a8a4688e5689b3e232555476930e3ff4cef61bb358028de5504e0778f"
 
 [[package]]
 name = "cc"
-version = "1.11.3"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02f0e023adb368345ce0ca6cdfc0f24a06554468d0e8503e14a0841de79bfa69"
+checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -193,9 +193,12 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "constant_time_eq"
-version = "0.4.2"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+dependencies = [
+ "rustversion",
+]
 
 [[package]]
 name = "core-foundation-sys"
@@ -408,9 +411,9 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "flume"
@@ -627,9 +630,9 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa",
@@ -1267,9 +1270,9 @@ dependencies = [
 
 [[package]]
 name = "redactant"
-version = "0.1.14"
+version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "389c22fe676eb4d2390e825f364f1e3e743e47b9c5fbaa09f9e7776290adc9d9"
+checksum = "de88d3a0d5dbaf8263b6edc0d7239b3a7f2936d6b9d2577995c0cf92149fd114"
 dependencies = [
  "erased-serde",
  "hmac",
@@ -1281,9 +1284,9 @@ dependencies = [
 
 [[package]]
 name = "redactant-derive"
-version = "0.1.14"
+version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12dfd4f87ce5e2983fecff691b54804d9ddb6ebac312ca4ea29d94cf89ec5df5"
+checksum = "68fab0ca34cafcee371a8082f0f5271022d6ba1fb5cf0b7d38d0cba749f40e15"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1460,9 +1463,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -1929,9 +1932,9 @@ checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
 name = "unisql"
-version = "0.27.15"
+version = "0.27.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "371f184c17f9089ebfdad3f69b6f09a0bbdfce7ad0a0212212c54f5c5f750574"
+checksum = "fd8cb472a8bf11909fdcfb3b02ca04d995e7271904be506c9d477b4facdf01f6"
 dependencies = [
  "unisql-core",
  "unisql-dialect-mysql",
@@ -1942,9 +1945,9 @@ dependencies = [
 
 [[package]]
 name = "unisql-core"
-version = "0.27.15"
+version = "0.27.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "739b33705a0c662c929b43156d189129c3af79f27401963ec2575849d3ba27f3"
+checksum = "d3775cabea47c3338a1076e32d8e56d6ff368b90d8bc8368592aa5fdf3d401d0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1952,9 +1955,9 @@ dependencies = [
 
 [[package]]
 name = "unisql-dialect-mysql"
-version = "0.27.15"
+version = "0.27.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9dad1b7d76a57e73e8b5669e9418ec76a3c8d24c705e67e2d23dad3cd24a9376"
+checksum = "39a34436949c49d902baffb39fdc919e6da5400e0bfb9a0b8d666de9a9b62fc8"
 dependencies = [
  "unisql-core",
  "unisql-sqlparser-adapter",
@@ -1962,9 +1965,9 @@ dependencies = [
 
 [[package]]
 name = "unisql-dialect-postgres"
-version = "0.27.15"
+version = "0.27.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "741f56b8665fee759bc9e953610d9d39d01538c5d98b2d39a0169aca4d8aad8b"
+checksum = "0612a5adb1de52494ea1fe780f3566e440e8f56a61df4b697c967ce6229c260f"
 dependencies = [
  "unisql-core",
  "unisql-sqlparser-adapter",
@@ -1972,9 +1975,9 @@ dependencies = [
 
 [[package]]
 name = "unisql-dialect-sqlite"
-version = "0.27.15"
+version = "0.27.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7842325ac16557aba834ca7312acb4d0bab772ee1099b4a7f242fb05f2333255"
+checksum = "c2089cbe37caba974f613f9ee7a790ea0aca492e6005b8b84517458dcead2ec7"
 dependencies = [
  "unisql-core",
  "unisql-sqlparser-adapter",
@@ -1982,9 +1985,9 @@ dependencies = [
 
 [[package]]
 name = "unisql-sqlparser-adapter"
-version = "0.27.15"
+version = "0.27.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d92e879d9905aa9078e9a5357e9f7442a9c31de64728269263a6a23906187f6e"
+checksum = "b97d603c431d9c43d077b907ad2cd2c7ab8e41af7c47e15b4d25b7496f22e04c"
 dependencies = [
  "sqlparser",
  "unisql-core",

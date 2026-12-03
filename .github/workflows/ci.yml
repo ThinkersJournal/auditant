@@ -80,6 +80,16 @@ jobs:
           toolchain: stable
       - run: cargo test --all-features --test backends --no-fail-fast
 
+  msrv:
+    name: msrv (1.94)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: "1.94"
+      - run: cargo check --locked --all-targets --all-features
+
   doc:
     name: doc
     runs-on: ubuntu-latest

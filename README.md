@@ -1,9 +1,14 @@
 # auditant
 
-Structured events and an append-only, tamper-evident (hash-chained) audit trail. **Pre-release, unpublished:** slice 1 is a one-hash chain over
-RFC 8785 canonical JSON (BLAKE3), an in-memory trail, and a SQLite-backed trail through PersistAnt (Linux only for now). `time` must be UTC RFC 3339 (`...Z`). The record body is an untyped
-JSON value; the RedactAnt derive is not built, so nothing here stops a secret landing in a body yet. The crate name `auditant` is reserved on
-crates.io (published 0.0.0); this repository has `publish = false`. The plan is `docs/DESIGN.md`; the work list is `ROADMAP.md`.
+Structured events and an append-only, tamper-evident (hash-chained) audit trail. This is the first release, published on crates.io as a
+pre-1.0 crate: a one-hash chain over RFC 8785 canonical JSON (BLAKE3), an in-memory trail, a SQLite-backed trail through PersistAnt, signed
+checkpoints, and segments with export. `time` must be UTC RFC 3339 (`...Z`). The plan is `docs/DESIGN.md`; the work list is `ROADMAP.md`.
+
+**Recommended path: `typed_event`.** It builds the record body from a RedactAnt `#[derive(Redact)]` value, storing each field's disposition
+instead of withheld values (see "Typed events" below). A hand-built `Event` body is an untyped JSON value stored as given, so on that path
+nothing here stops a secret landing in a body.
+
+Add `auditant` and `serde_json` (the example builds its record body with `serde_json::json!`) to `Cargo.toml`; the minimum Rust version is 1.94, edition 2024. The first build is slow because the crate pulls in PersistAnt and its SQL stack even for the in-memory trail. Put the snippet inside `fn main()`; `emit` and `verify` need no trait imports, `verify` returns an error that names the failing record, and `records` is a public field so a test can tamper with it.
 
 ```rust
 use auditant::{verify, Event, MemTrail};
@@ -23,6 +28,34 @@ assert!(verify(&trail.records).is_ok());
 trail.records[0].body["outcome"] = json!("denied");
 assert!(verify(&trail.records).is_err());
 ```
+
+## Typed events (recommended)
+
+Also add `redactant` with its `derive` feature. A `#[redact(keep)]` field is stored; a `#[redact]` field or a `Secret` is recorded only as redacted.
+
+```rust
+use auditant::{typed_event, verify, MemTrail};
+use redactant::{Context, Redact, Secret};
+
+#[derive(Redact)]
+struct Login {
+    #[redact(keep)]
+    role: String,
+    password: Secret<String>,
+}
+
+let login = Login { role: "admin".into(), password: Secret::new("hunter2".into()) };
+let mut trail = MemTrail::default();
+trail
+    .emit(typed_event("2026-11-19T00:00:00Z", &login, &Context::without_key()).unwrap())
+    .unwrap();
+
+assert!(verify(&trail.records).is_ok());
+let body = trail.records[0].body.to_string();
+assert!(body.contains("admin") && !body.contains("hunter2"));
+```
+
+## Limits
 
 Two limits, stated up front:
 

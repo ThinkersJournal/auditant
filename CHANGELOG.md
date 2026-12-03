@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: first release (version allocated by pm-assist)
+## 0.1.5 - 2026-12-03 (allocated by pm-assist; first release)
 
 The first published release (earlier entries were never published; crates.io held only the 0.0.0 placeholder). It contains:
 

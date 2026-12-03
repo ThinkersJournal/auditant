@@ -1,6 +1,6 @@
 [package]
 name = "auditant"
-version = "0.1.5"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 description = "Structured audit events with an append-only, tamper-evident (BLAKE3 hash-chained, optionally Ed25519-checkpointed) trail over memory or SQL storage."

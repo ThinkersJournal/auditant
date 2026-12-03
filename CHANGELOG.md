@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-12-03 (allocated by pm-assist; **BREAKING**: security fix)
+
+- **Security fix:** in 0.1.5 (yanked) a body integer beyond 2^53 was rounded in the canonical form, so editing it to a
+  neighbouring value (9007199254740992 to 9007199254740993) still passed `verify`.
+- **Breaking:** a body integer outside ±(2^53 − 1) is now refused on append and on verify with the new
+  `Error::UnsafeInteger`. Store such values as strings.
+- Added tests: RFC 8785 sample, sorting and number vectors (`tests/jcs.rs`).
+
 ## 0.1.5 - 2026-12-03 (allocated by pm-assist; first release)
 
 The first published release (earlier entries were never published; crates.io held only the 0.0.0 placeholder). It contains:

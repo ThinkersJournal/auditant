@@ -6,6 +6,10 @@
 //! record's hash and the record's canonical (RFC 8785) JSON bytes. There is deliberately NO second
 //! "summary hash" level (PATENT-SWEEP.md, design-around of EP2897051 claim 1).
 //!
+//! Numbers in a body: canonical JSON numbers are IEEE-754 doubles. A body integer outside
+//! -(2^53 - 1)..=(2^53 - 1) is refused ([`Error::UnsafeInteger`]) on append and on verify; store such
+//! values as strings. Two decimal spellings of the same double are the same value to the chain.
+//!
 //! Claims: edits, reorderings and mid-trail deletions are detected by [`verify`]. Not claimed:
 //! prevention, tail-truncation detection without an externally held head, authenticity, time,
 //! confidentiality, multi-writer safety (see `docs/DESIGN.md` section 4).

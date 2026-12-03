@@ -58,6 +58,9 @@ pub enum Error {
     Truncated { checkpoint_seq: u64, trail_len: u64 },
     /// The trail's record at the checkpoint's `seq` has a different hash: the trail was rewritten (T4).
     CheckpointMismatch { seq: u64 },
+    /// The body holds an integer outside -(2^53 - 1)..=(2^53 - 1). Canonical JSON would round it, so
+    /// two different values would share one hash. Store such values as strings.
+    UnsafeInteger { seq: u64 },
     /// The record could not be canonicalised.
     Canonical(String),
     /// Another writer appended first (the single-writer guard refused this append).
@@ -91,6 +94,10 @@ impl std::fmt::Display for Error {
             Error::CheckpointMismatch { seq } => {
                 write!(f, "record {seq} does not match the checkpoint's hash")
             }
+            Error::UnsafeInteger { seq } => write!(
+                f,
+                "record {seq}: body integer is beyond 2^53 - 1 in magnitude; store it as a string"
+            ),
             Error::Canonical(e) => write!(f, "canonicalisation failed: {e}"),
             Error::Conflict { seq } => write!(f, "append of record {seq} lost to another writer"),
             Error::Corrupt(e) => write!(f, "corrupt store: {e}"),
@@ -102,6 +109,21 @@ impl std::error::Error for Error {}
 
 /// Largest `seq` that RFC 8785 (IEEE-754 doubles) writes exactly.
 const MAX_SEQ: u64 = (1 << 53) - 1;
+
+/// True when every integer in `v` is one RFC 8785 writes exactly (floats are already doubles).
+fn integers_exact(v: &Value) -> bool {
+    match v {
+        Value::Number(n) => match (n.as_u64(), n.as_i64()) {
+            (Some(u), _) => u <= MAX_SEQ,
+            (None, Some(i)) => i.unsigned_abs() <= MAX_SEQ,
+            // A double. (Under serde_json's `arbitrary_precision`, a huge integer is not one.)
+            (None, None) => n.is_f64(),
+        },
+        Value::Array(a) => a.iter().all(integers_exact),
+        Value::Object(o) => o.values().all(integers_exact),
+        _ => true,
+    }
+}
 
 /// `YYYY-MM-DDTHH:MM:SS[.digits]Z`, ranges checked (no calendar-day check beyond 1..=31).
 pub(crate) fn valid_time(t: &str) -> bool {
@@ -133,6 +155,9 @@ fn to_hex(b: &[u8; 32]) -> String {
 
 /// Hash of a record: BLAKE3 `derive_key(CONTEXT, prev_hash_bytes || canonical_json(record without hash))`.
 fn compute_hash(r: &Record) -> Result<String, Error> {
+    if !integers_exact(&r.body) {
+        return Err(Error::UnsafeInteger { seq: r.seq });
+    }
     let mut v = serde_json::to_value(r).map_err(|e| Error::Canonical(e.to_string()))?;
     v.as_object_mut()
         .expect("record is an object")

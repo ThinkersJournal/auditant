@@ -57,8 +57,13 @@ assert!(body.contains("admin") && !body.contains("hunter2"));
 
 ## Limits
 
-Two limits, stated up front:
+Three limits, stated up front:
 
+- **Integers in a record body must be within ±(2^53 − 1).** The hash is over RFC 8785 canonical JSON, whose numbers are
+  IEEE-754 doubles. A larger integer is refused with `Error::UnsafeInteger`, on append and on verify: store 64-bit ids and
+  the like as strings (this includes a kept `u64`/`i64` field in a typed event). A non-integer number is a double: two decimal
+  spellings that read as the same double hash the same, so store exact decimals (money, for one) as strings too.
+  Version 0.1.5, now yanked, accepted larger integers and could not detect some edits to them.
 - **A plain-file trail is impossible for now.** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
   object-store storage refuses it. The first backend is SQL-backed storage (SQLite) through PersistAnt.
 - **No FIPS claim.** The chain hash is BLAKE3, which is not a NIST/FIPS algorithm (and no third-party audit of the crate was found).

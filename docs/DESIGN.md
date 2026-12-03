@@ -68,7 +68,8 @@ tests assert bytes and a reader cannot confuse a withheld value with the literal
 
 **Canonical bytes (decided, D1 = A): canonical JSON.** The hashed form is the record serialised deterministically per
 RFC 8785 (JSON Canonicalization Scheme): sorted keys, no insignificant whitespace, defined number and string forms. A developer can
-read the trail with `cat`. The JCS crate and its number handling are a slice-1 review item (**UNVERIFIED**: not yet read).
+read the trail with `cat`. `tests/jcs.rs` runs the RFC's sample, sorting and number vectors against the crate in use. JCS numbers are IEEE-754
+doubles, so a body integer outside ±(2^53 − 1) is refused (`Error::UnsafeInteger`) rather than rounded.
 
 ## 4. The trail: append-only and tamper-evident
 
@@ -128,7 +129,7 @@ format break. Raised to the PM as an [ASK] so it is a decision, not a silent dri
 
 | Need | Candidate | Read | Verdict |
 |---|---|---|---|
-| RFC 8785 canonical JSON | `serde_json_canonicalizer` 0.4.1 (MIT, updated 2026-10-13, 18.7M downloads) | no declared MSRV; **conformance to RFC 8785 not tested by me** | leading candidate; slice 1 runs the RFC's own test vectors against it before relying on it |
+| RFC 8785 canonical JSON | `serde_json_canonicalizer` 0.4.1 (MIT, updated 2026-10-13, 18.7M downloads) | no declared MSRV; RFC 8785 vectors run in `tests/jcs.rs`; it rounds integers past 2^53, as the RFC's number form does | in use; the chain refuses such integers |
 | | `serde_jcs` 0.2.0 (MIT OR Apache-2.0, 2026-03-25, MSRV 1.85) | same | alternative |
 | Ed25519 (slice 3) | `ed25519-dalek` 3.0.0 (**BSD-3-Clause**, 2026-07-06, MSRV 1.85, 277M downloads) | audit history **UNVERIFIED** (I recall one, not read); BSD-3-Clause must pass `deny.toml` | leading candidate |
 | | `ed25519-compact` 2.6.1 (MIT, 2026-11-07) | no declared MSRV | alternative |

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (Breaking; version allocated by pm-assist)
+## 0.2.0 - 2026-12-03 (allocated by pm-assist; **BREAKING**: security fix)
 
 - **Security fix:** in 0.1.5 (yanked) a body integer beyond 2^53 was rounded in the canonical form, so editing it to a
   neighbouring value (9007199254740992 to 9007199254740993) still passed `verify`.

@@ -10,9 +10,9 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "android_system_properties"
-version = "0.1.6"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc"
+checksum = "204ddd8b860c1ff4b89d3cef1d23180caa4d0c34d34c9c2b009bc441ffb94d0f"
 dependencies = [
  "libc",
 ]
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "auditant"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "ed25519-dalek",
@@ -137,15 +137,15 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "capant"
-version = "0.1.0"
+version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a276d9a8a4688e5689b3e232555476930e3ff4cef61bb358028de5504e0778f"
+checksum = "8b2ec8d46a409777449aba0d6ff3c54a506dbfc99fb6696f91d5b0fc3d31f6be"
 
 [[package]]
 name = "cc"
-version = "1.12.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
+checksum = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -411,9 +411,9 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.16"
+version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
+checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 
 [[package]]
 name = "flume"
@@ -1064,9 +1064,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "persistant"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6af6499d02dbc7857781f6c3014658fe37688048ba5f24e1c140bbe7b6d031d7"
+checksum = "708ca2b8a17f552441334c6614d0cdf60bb6b8c3929599fd21340cbff8808574"
 dependencies = [
  "futures-util",
  "opendal",
@@ -1083,18 +1083,18 @@ dependencies = [
 
 [[package]]
 name = "persistant-blob"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "258569d7454b6a757d6a9fd6becf6f693d3b0c8d532bbdd0ecce82587a582ab6"
+checksum = "84c47b205685e7aaa9986b4e4aed1cf6acec460864f85ddfeeff61e1e1cc1dfa"
 dependencies = [
  "persistant-core",
 ]
 
 [[package]]
 name = "persistant-core"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "119c1f75981a816882f3dfdabceca6b08469c20ac78cbc5244a5ec2465d9f75b"
+checksum = "3d11c7f4681e9222ea3c8dc328dbb790b580d0f4a875b052bacb7451d239e6c0"
 dependencies = [
  "capant",
  "windows-sys 0.61.2",
@@ -1102,9 +1102,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-kv"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e4a1232e22251f210a97d2944d4d857aba629d44b3bd4dc096c15661596caff"
+checksum = "35093eb79a2d9900cb370dc155771fc99f47fca506aa47552b549b8ef167cfc0"
 dependencies = [
  "persistant-blob",
  "persistant-core",
@@ -1115,9 +1115,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-opendal"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23149486e9b5eeed4046cf25b2dba121ea2cb184804a0abb15ebd63a87e4e44f"
+checksum = "01524f543f49e1daf34078b91cb9b09d329432a0342d95f128d9ecce0ba71377"
 dependencies = [
  "futures-util",
  "opendal",
@@ -1128,9 +1128,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-relational"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed7b437779edd549c4b7b425d2219c3de38300fcac19a332eef308b1e2152e43"
+checksum = "312076b240e8dec26fbc2f3acb098025a125988a4f406a62e3d93a643a7658c0"
 dependencies = [
  "persistant-core",
  "unisql-core",
@@ -1138,9 +1138,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-sqlx"
-version = "0.18.30"
+version = "0.18.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3f7b40bc3eefd3b2af7938393652c2c738cdadb476445b150a2c464336681f8"
+checksum = "cadc70198526aa55210a879dfefa2f383a945802c9511b518113c16dc3bab5ae"
 dependencies = [
  "bytes",
  "chrono",
@@ -1153,9 +1153,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"
@@ -1340,9 +1340,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.46"
+version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
  "once_cell",
  "ring",

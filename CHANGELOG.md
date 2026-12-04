@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-04 (allocated by pm-assist; lock update; not breaking)
+
+- Lock: persistant family 0.18.30 to 0.18.38, plus six other lock bumps (capant, cc, rustls and others). The chrono ignore (`RUSTSEC-2026-0543`) is still needed.
+
 ## 0.2.0 - 2026-12-03 (allocated by pm-assist; **BREAKING**: security fix)
 
 - **Security fix:** in 0.1.5 (yanked) a body integer beyond 2^53 was rounded in the canonical form, so editing it to a

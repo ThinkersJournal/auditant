@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-04 (allocated by pm-assist; advisory renewal only; not breaking)
+
+- `deny.toml`: the RUSTSEC-2026-0543 ignore is renewed once, to 2027-01-16.
+
 ## 0.2.1 - 2026-12-04 (allocated by pm-assist; lock update; not breaking)
 
 - Lock: persistant family 0.18.30 to 0.18.38, plus six other lock bumps (capant, cc, rustls and others). The chrono ignore (`RUSTSEC-2026-0543`) is still needed.

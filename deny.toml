@@ -4,10 +4,10 @@ all-features = true
 
 [advisories]
 version = 2
-# chrono 0.4.45 via persistant-sqlx and sqlx-core 0.9.1 (we do not use it). Dated ignore, expires 2026-12-17 (pm-ants [TASK] 2026-11-20, same shape as persistant's):
-# remove when sqlx no longer pulls chrono (ROADMAP row 17), or renew with a reason.
+# chrono 0.4.45 via persistant-sqlx and sqlx-core 0.9.1 (we do not use it). Dated ignore, expires 2027-01-16 (first set by pm-ants [TASK] 2026-11-20, same shape as persistant's):
+# Renewed once; remove when persistant ships the chrono-free decoder (ROADMAP row 17).
 ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained notice, no known vulnerability; reached only through persistant-sqlx and sqlx-core; no safe upgrade; removal blocked on sqlx; expires 2026-12-17" },
+    { id = "RUSTSEC-2026-0543", reason = "renewed once (PM, CireSnave 2026-12-04, board 553 A); exit: drop the ignore when persistant ships the chrono-free decoder; expires 2027-01-16" },
 ]
 
 [licenses]

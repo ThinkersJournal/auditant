@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (**BREAKING** for `postgres` / `mysql` users)
+## 0.3.0 - 2026-12-14 (allocated by pm-assist; **BREAKING** for `postgres` / `mysql` users)
 
 - `persistant` requirement 0.18.30 to 0.28.11.
 - **Breaking:** a `postgres` or `mysql` URL that names no TLS mode now requires TLS. For a server without TLS add

@@ -50,6 +50,10 @@ impl SqliteTrail {
     /// compare-and-swap (`sqlite`; with the `postgres` / `mysql` features, those servers: pass a
     /// URL endpoint such as `Endpoint::url_env("AUDITANT_DB_URL")`). `namespace` prefixes every key
     /// (`<namespace>/`), so trails in one database stay apart; use "" for none.
+    ///
+    /// A server URL that names no TLS mode requires TLS (PersistAnt 0.19 and later), and `require` does not check the
+    /// server's certificate: use `sslmode=verify-full` (MySQL `ssl-mode=VERIFY_IDENTITY`) over an untrusted network.
+    /// A server without TLS is refused unless the URL says `sslmode=disable` (MySQL `ssl-mode=DISABLED`).
     pub fn open_backend(id: &str, endpoint: &Endpoint, namespace: &str) -> Result<Self, Error> {
         let ns = if namespace.is_empty() {
             String::new()

@@ -148,7 +148,7 @@ fn known_answer_pins_the_format() {
     );
 }
 
-/// CireSnave board 464 (PATENT-SWEEP.md): one hash per record, no second hash level. A new field needs a ruling.
+/// CireSnave board 464: one hash per record, no second hash level. A new field needs a ruling.
 #[test]
 fn record_has_exactly_one_hash_field() {
     let t = trail(2);

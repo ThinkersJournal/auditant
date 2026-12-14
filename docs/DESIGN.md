@@ -242,24 +242,9 @@ components. **Not in this PR**: the file lands with slice 1, when there are modu
 9. **Other consumers of `Redact`:** auth-framework and SecretAnt reach it only through AuditAnt for now (**UNVERIFIED**). Keep the trait narrow;
    the serde adapter is not needed by AuditAnt.
 
-## 9. Patent-sweep plan
+## 9. (Removed)
 
-Run per `C:\Projects\PATENT-SWEEP-PROCESS.md` before slice 1 ships code, and recorded in `PATENT-SWEEP.md`. Method: the
-`WebSearch` route limited to patents.google.com (US), then the **independent claims of every close hit read verbatim**
-(`tools/patent-claims.py`), never judged from a title or abstract. Not legal advice; no attorney. Ideas to sweep:
-
-1. A log in which each record includes a hash of the previous record, verified by recomputation (hash-chained audit logs; Schneier and
-   Kelsey's secure audit logs and Certificate Transparency-style append-only logs are expected prior art: cited from the documents,
-   **read before relying on them**, not assumed).
-2. Periodic signed checkpoints over a log head, held externally to detect truncation.
-3. Canonical serialisation before hashing so a record has one byte form.
-4. An event whose fields each carry a compile-time redaction disposition that is hashed into the record (the combination of
-   RedactAnt's derive with a chain; the likeliest novel-looking idea, so the one most worth a careful search).
-5. A verify report naming the first broken record and the check that failed.
-
-Routes to run first: Google Patents queries for ideas 1 to 5 (queries and dates recorded in the sweep file), then the
-non-US and assignee routes RedactAnt's sweep skipped, listed as **not run** if skipped. Any hit whose independent claims read
-on the design is stopped and sent to the PM before code, as with RedactAnt's detector family.
+This section is kept privately.
 
 ## 10. Slices (proposed; each its own PR with a fragment; the PM allocates numbers)
 

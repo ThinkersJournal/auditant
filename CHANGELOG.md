@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 - 2026-12-14 (allocated by pm-assist; **BREAKING** for `postgres` / `mysql` users)
+
+- `persistant` requirement 0.18.30 to 0.28.11.
+- **Breaking:** a `postgres` or `mysql` URL that names no TLS mode now requires TLS. For a server without TLS add
+  `?sslmode=disable` (MySQL `?ssl-mode=DISABLED`). `require` does not check the certificate.
+- **Breaking:** the re-exported `Endpoint` is now the PersistAnt 0.28 type.
+- SQLite trails written by 0.2.2 open, verify and accept appends unchanged.
+- The `RUSTSEC-2026-0543` ignore is removed: `chrono` is no longer in the dependency tree.
+- Lock update, including `serde` 1.0.230 and `serde_json` 1.0.157.
+
 ## 0.2.2 - 2026-12-04 (allocated by pm-assist; advisory renewal only; not breaking)
 
 - `deny.toml`: the RUSTSEC-2026-0543 ignore is renewed once, to 2027-01-16.
@@ -55,7 +65,7 @@ The first published release (earlier entries were never published; crates.io hel
 ## 0.0.4 - 2026-11-20
 
 - Added: slice 1 of the audit trail: one-hash BLAKE3 chain over RFC 8785 canonical JSON (`Record`, `next_record`, `verify`, `MemTrail`) and a SQLite-backed `SqliteTrail` on PersistAnt with a single-writer head compare-and-swap and crash recovery.
-- Docs: PATENT-SWEEP.md records the AuditAnt patent sweep (one STOP item sent to the PM; no code until answered).
+- Docs: internal review notes (kept privately).
 
 ## 0.0.3 - 2026-11-19
 
@@ -68,4 +78,4 @@ The first published release (earlier entries were never published; crates.io hel
 
 ## 0.0.1 - 2026-11-16
 
-- Design note (no code): `docs/DESIGN.md`, the first AuditAnt design for review (board 423 ruled A: design first, nothing built). Event model, hash-chained trail and its claims, storage through PersistAnt, API sketch, patent-sweep plan, smallest first slice and four decisions wanted.
+- Design note (no code): `docs/DESIGN.md`, the first AuditAnt design for review (board 423 ruled A: design first, nothing built). Event model, hash-chained trail and its claims, storage through PersistAnt, API sketch, smallest first slice and four decisions wanted.

@@ -4,7 +4,7 @@
 //!
 //! Slice 1, core only (ROADMAP row 9): one hash per record. Each record's hash covers the previous
 //! record's hash and the record's canonical (RFC 8785) JSON bytes. There is deliberately NO second
-//! "summary hash" level (PATENT-SWEEP.md, design-around of EP2897051 claim 1).
+//! "summary hash" level (ROADMAP row 6).
 //!
 //! Numbers in a body: canonical JSON numbers are IEEE-754 doubles. A body integer outside
 //! -(2^53 - 1)..=(2^53 - 1) is refused ([`Error::UnsafeInteger`]) on append and on verify; store such

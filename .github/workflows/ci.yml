@@ -70,7 +70,7 @@ jobs:
         options: >-
           --health-cmd "mysqladmin ping -ppw" --health-interval 5s --health-timeout 5s --health-retries 30
     env:
-      AUDITANT_PG_URL: postgres://postgres:pw@127.0.0.1:5432/postgres
+      AUDITANT_PG_URL: postgres://postgres:pw@127.0.0.1:5432/postgres?sslmode=disable
       AUDITANT_MYSQL_URL: mysql://root:pw@127.0.0.1:3306/t
       AUDITANT_REQUIRE_BACKENDS: "1"
     steps:

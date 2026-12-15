@@ -9,6 +9,7 @@
 //! [`SqliteTrail::open`] adopts after re-checking its link and hash.
 
 use crate::chain::{Error, Event, Record, check_hash, next_record, verify};
+use crate::checkpoint::{Checkpoint, CheckpointSigner};
 use persistant::blocking::registry::{self, KvHandle};
 use persistant::capability::{CapabilityId, choose::Durability, provider::ProviderNeeds};
 use persistant::registry::Endpoint;
@@ -192,6 +193,93 @@ impl SqliteTrail {
                 hash: orphan.hash,
             },
         )
+    }
+
+    fn ck_key(&self, seq: u64) -> String {
+        format!("{}ck/{seq:020}", self.ns)
+    }
+
+    /// Store a checkpoint at `ck/<seq>`. A checkpoint is write-once: returns `Ok(false)` and leaves
+    /// the stored one untouched if that `seq` already has one. The checkpoint is only as safe as the
+    /// store: the claim T3/T4 needs a copy the trail's writer cannot alter, so also export it.
+    pub fn write_checkpoint(&self, cp: &Checkpoint) -> Result<bool, Error> {
+        let bytes = serde_json::to_vec(cp).map_err(store_err)?;
+        self.kv
+            .put_if_absent(&self.ck_key(cp.seq), bytes, None)
+            .map_err(store_err)
+    }
+
+    /// The checkpoint stored for `seq`, if any.
+    pub fn checkpoint(&self, seq: u64) -> Result<Option<Checkpoint>, Error> {
+        match self.kv.get(&self.ck_key(seq)).map_err(store_err)? {
+            None => Ok(None),
+            Some(b) => {
+                let cp: Checkpoint =
+                    serde_json::from_slice(&b).map_err(|e| Error::Corrupt(e.to_string()))?;
+                if cp.seq != seq {
+                    return Err(Error::Corrupt(format!(
+                        "checkpoint stored at {seq} says seq {}",
+                        cp.seq
+                    )));
+                }
+                Ok(Some(cp))
+            }
+        }
+    }
+
+    /// The checkpoint with the highest `seq` at or below the head, found by reading down from the
+    /// head (cost: up to head+1 reads; with [`emit_checkpointed`](Self::emit_checkpointed) at most
+    /// `every` reads).
+    pub fn latest_checkpoint(&self) -> Result<Option<Checkpoint>, Error> {
+        let Some(h) = self.head()? else {
+            return Ok(None);
+        };
+        for seq in (0..=h.seq).rev() {
+            if let Some(cp) = self.checkpoint(seq)? {
+                return Ok(Some(cp));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Append an event; if the new record's `seq + 1` is a multiple of `every` (so `every = 100`
+    /// checkpoints records 99, 199, ...), also sign and store a checkpoint over it at the caller's
+    /// `time`. `every` of 0 is refused. If the checkpoint step fails the record is already
+    /// appended: the error is returned and the next multiple is unaffected.
+    pub fn emit_checkpointed(
+        &self,
+        ev: Event,
+        every: u64,
+        time: &str,
+        signer: &impl CheckpointSigner,
+    ) -> Result<(Record, Option<Checkpoint>), Error> {
+        if every == 0 {
+            return Err(Error::Store(
+                "checkpoint interval must be at least 1".into(),
+            ));
+        }
+        let r = self.emit(ev)?;
+        if (r.seq + 1) % every != 0 {
+            return Ok((r, None));
+        }
+        let cp = Checkpoint::sign(&r, time, signer)?;
+        self.write_checkpoint(&cp)?;
+        Ok((r, Some(cp)))
+    }
+
+    /// Read the whole trail and verify it against `cp` under `key` (T3/T4); returns the head hash.
+    pub fn verify_against(
+        &self,
+        cp: &Checkpoint,
+        key: &crate::VerifyingKey,
+    ) -> Result<Option<String>, Error> {
+        let mut records = Vec::new();
+        let mut seq = 0;
+        while let Some(r) = self.record(seq)? {
+            records.push(r);
+            seq += 1;
+        }
+        cp.verify_trail(&records, key)
     }
 
     /// Read every record in order and verify the whole trail; returns the head hash.

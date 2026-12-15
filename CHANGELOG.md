@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (not breaking: additions only)
+
+- `SqliteTrail::write_checkpoint`, `checkpoint`, `latest_checkpoint`, `emit_checkpointed` (signs and stores a checkpoint every N records) and `verify_against`.
+
 ## 0.3.0 - 2026-12-14 (allocated by pm-assist; **BREAKING** for `postgres` / `mysql` users)
 
 - `persistant` requirement 0.18.30 to 0.28.11.

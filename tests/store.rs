@@ -110,3 +110,51 @@ fn a_forged_orphan_is_refused_on_open() {
     drop(t);
     assert!(SqliteTrail::open(&path).is_err());
 }
+
+#[test]
+fn checkpoints_through_the_store_every_n_and_t3_t4() {
+    let k = SigningKey::from_bytes(&[7; 32]);
+    let vk = k.verifying_key();
+    let dir = tempfile::tempdir().unwrap();
+    let t = SqliteTrail::open(&dir.path().join("c.db")).unwrap();
+    let time = "2026-12-15T00:00:00Z";
+    let mut made = vec![];
+    for i in 0..7 {
+        let (_, cp) = t.emit_checkpointed(ev(i), 3, time, &k).unwrap();
+        if let Some(cp) = cp {
+            made.push(cp.seq);
+        }
+    }
+    assert_eq!(made, vec![2, 5]);
+    assert!(t.checkpoint(1).unwrap().is_none());
+    let latest = t.latest_checkpoint().unwrap().unwrap();
+    assert_eq!(latest.seq, 5);
+    assert_eq!(latest, t.checkpoint(5).unwrap().unwrap());
+    assert!(t.verify_against(&latest, &vk).is_ok());
+    // write-once: a second checkpoint at the same seq is refused and the first stays
+    let other = Checkpoint::sign(
+        &t.export_segment(5, 5).unwrap().records[0],
+        "2026-12-15T01:00:00Z",
+        &k,
+    )
+    .unwrap();
+    assert!(!t.write_checkpoint(&other).unwrap());
+    assert_eq!(t.checkpoint(5).unwrap().unwrap().time, time);
+    // wrong key fails
+    assert_eq!(
+        t.verify_against(&latest, &SigningKey::from_bytes(&[8; 32]).verifying_key()),
+        Err(Error::BadSignature)
+    );
+    // a checkpoint beyond the trail (T3, simulated by a checkpoint from a longer trail) fails
+    let mut longer = MemTrail::default();
+    for i in 0..9 {
+        longer.emit(ev(i)).unwrap();
+    }
+    let far = Checkpoint::sign(&longer.records[8], time, &k).unwrap();
+    assert!(matches!(
+        t.verify_against(&far, &vk),
+        Err(Error::Truncated { .. })
+    ));
+    // every = 0 refused
+    assert!(t.emit_checkpointed(ev(9), 0, time, &k).is_err());
+}

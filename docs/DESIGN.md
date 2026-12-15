@@ -249,7 +249,7 @@ This section is kept privately.
 ## 10. Slices (proposed; each its own PR with a fragment; the PM allocates numbers)
 
 1. Event derive consumer, canonical JSON, BLAKE3 chain, `emit`/`verify`, **PersistAnt-backed store (SQLite via `choose`) with the
-   single-writer guard**, T1/T2/T5 and a two-writer test with negative controls, README hello-world compiled in CI, patent sweep,
+   single-writer guard**, T1/T2/T5 and a two-writer test with negative controls, README hello-world compiled in CI, prior-art review,
    `[architecture]` declaration. 2. Other backends (postgres, mysql) in the same tests; plain-file backends when PersistAnt can CAS on
    them. 3. Signed checkpoints, T3/T4. 4. Dynamic (map-fed) events. 5. Segment rotation, export.
 

@@ -55,6 +55,12 @@ let body = trail.records[0].body.to_string();
 assert!(body.contains("admin") && !body.contains("hunter2"));
 ```
 
+## Storage, checkpoints and who uses it
+
+`SqliteTrail::open` keeps the trail in a SQLite file; with the `postgres` or `mysql` features `open_backend` opens a server through PersistAnt (PostgreSQL 16.15, MySQL 8.4.11 and MariaDB 11.4, id `mariadb`, are the tested servers). `emit_checkpointed` signs a checkpoint every N records, and `verify_against` checks the whole trail against one under the public key; `cargo run --example sqlite_checkpoints` shows it. A checkpoint kept only beside the trail is within the writer's reach: copy it elsewhere for the tail-truncation guarantee. Upgrade notes are in `docs/UPGRADING.md`.
+
+Known users: secretant-mcp uses auditant 0.3.1 as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
+
 ## Limits
 
 Three limits, stated up front:
@@ -64,7 +70,7 @@ Three limits, stated up front:
   the like as strings (this includes a kept `u64`/`i64` field in a typed event). A non-integer number is a double: two decimal
   spellings that read as the same double hash the same, so store exact decimals (money, for one) as strings too.
   Version 0.1.5, now yanked, accepted larger integers and could not detect some edits to them.
-- **A plain-file trail is impossible for now.** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
+- **A plain-file trail is not built (open when a consumer asks).** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
   object-store storage refuses it. The first backend is SQL-backed storage (SQLite) through PersistAnt.
 - **No FIPS claim.** The chain hash is BLAKE3, which is not a NIST/FIPS algorithm (and no third-party audit of the crate was found).
 

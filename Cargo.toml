@@ -28,3 +28,6 @@ mysql = ["persistant/registry-mysql"]
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[package.metadata.docs.rs]
+all-features = true

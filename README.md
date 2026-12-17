@@ -8,7 +8,7 @@ checkpoints, and segments with export. `time` must be UTC RFC 3339 (`...Z`). The
 instead of withheld values (see "Typed events" below). A hand-built `Event` body is an untyped JSON value stored as given, so on that path
 nothing here stops a secret landing in a body.
 
-Add `auditant` and `serde_json` (the example builds its record body with `serde_json::json!`) to `Cargo.toml`; the minimum Rust version is 1.94, edition 2024. The first build is slow because the crate pulls in PersistAnt and its SQL stack even for the in-memory trail. Put the snippet inside `fn main()`; `emit` and `verify` need no trait imports, `verify` returns an error that names the failing record, and `records` is a public field so a test can tamper with it.
+Add `auditant` and `serde_json` (the example builds its record body with `serde_json::json!`) to `Cargo.toml`; the minimum Rust version is 1.95, edition 2024. The first build is slow because the crate pulls in PersistAnt and its SQL stack even for the in-memory trail. Put the snippet inside `fn main()`; `emit` and `verify` need no trait imports, `verify` returns an error that names the failing record, and `records` is a public field so a test can tamper with it.
 
 ```rust
 use auditant::{verify, Event, MemTrail};

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 - 2026-12-17 (allocated by pm-assist; docs only, not breaking)
+
+- Docs: README fixes found by a fresh-eyes trial, with the trial record in docs/FRESH-EYES-TRIAL.md. No code change.
+
 ## 0.4.1 - 2026-12-17 (allocated by pm-assist; docs and docs.rs metadata only, not breaking)
 
 - Docs: README, UPGRADING and a SQLite checkpoints example; docs.rs builds with all features. No code change.

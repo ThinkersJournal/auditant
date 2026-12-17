@@ -61,6 +61,31 @@ assert!(body.contains("admin") && !body.contains("hunter2"));
 
 Known users: secretant-mcp uses auditant 0.3.1 as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
 
+The SQLite path needs no extra feature. The program below is the whole flow: `every` of 0 is refused.
+
+```rust
+use auditant::{Event, SigningKey, SqliteTrail};
+use serde_json::json;
+
+let dir = tempfile::tempdir().unwrap();
+let trail = SqliteTrail::open(&dir.path().join("trail.db")).unwrap(); // &Path; emit takes &self
+let key = SigningKey::from_bytes(&[7; 32]); // re-exported from ed25519-dalek; keep the real key elsewhere
+
+for n in 0..4u64 {
+    let ev = Event {
+        time: format!("2026-12-17T00:00:{n:02}Z"),
+        schema: "login/1".into(),
+        key_id: None, // no key id recorded
+        body: json!({"actor": "u1", "n": n}),
+    };
+    // every = 2: a checkpoint when seq + 1 is a multiple of 2 (records 1 and 3); `time` is yours, UTC RFC 3339
+    let (_record, _checkpoint) = trail.emit_checkpointed(ev, 2, "2026-12-17T01:00:00Z", &key).unwrap();
+}
+let latest = trail.latest_checkpoint().unwrap().unwrap();
+let head_hash = trail.verify_against(&latest, &key.verifying_key()).unwrap(); // Option<String>: the head hash
+assert!(head_hash.is_some());
+```
+
 ## Limits
 
 Three limits, stated up front:

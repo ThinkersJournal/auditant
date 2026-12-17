@@ -57,3 +57,12 @@ Agent: Sonnet sub-agent (model pinned, not Opus), given ONLY the README as on `l
 Limit: one agent, Windows only, `MemTrail` only (not the SQLite trail). No README change was made from this trial.
 
 — lane: auditant
+
+# Trial 3 (2026-12-17), README at 0.4.1 (cd0532c), now including storage and checkpoints
+
+Agent: Sonnet sub-agent (model pinned), given ONLY the README plus a path dependency (told to read no other repo file; rustdoc allowed if the README fell short, each time noted). Windows. Result: **PASS for the in-memory and typed snippets, FAIL for storage and checkpoints** (first cold build 1m49s, no errors).
+
+- Tasks 1 and 2 (first snippet, typed snippet): worked first time; password absent from the stored body.
+- Task 3 (SQLite trail, signed checkpoint every 2 records, verify): the README named the calls but gave no signatures, so the agent built rustdoc (59 s) and read it; then it worked first compile.
+- Gaps named: no code for storage/checkpoints; `SigningKey`/`VerifyingKey` re-export and `from_bytes(&[u8; 32])` / `.verifying_key()` not mentioned; `every` semantics (checkpoint when seq + 1 is a multiple of N, so N = 2 gives records 1 and 3; 0 refused; `time` is the caller's UTC RFC 3339); `open` takes `&Path`; `emit` on `SqliteTrail` takes `&self`; what `verify_against` returns (head hash); what `key_id: None` means.
+- Action: the README gains a runnable (doctested) SQLite and checkpoint snippet that states each of these. Limit: one agent, Windows only, SQLite only (not postgres, mysql or mariadb).

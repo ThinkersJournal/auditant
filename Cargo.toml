@@ -1,8 +1,8 @@
 [package]
 name = "auditant"
-version = "0.3.3"
+version = "0.4.0"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 description = "Structured audit events with an append-only, tamper-evident (BLAKE3 hash-chained, optionally Ed25519-checkpointed) trail over memory or SQL storage."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ThinkersJournal/auditant"
@@ -13,9 +13,9 @@ exclude = ["HANDOFF.md", ".github/", ".coderipper.toml", ".gitattributes"]
 
 [dependencies]
 blake3 = "1.8.7"
-persistant = { version = "0.28.11", features = ["registry-sqlite"] }
-erased-serde = "0.4.11"
-redactant = { version = "0.1.17", features = ["derive", "serde"] }
+persistant = { version = "0.30.2", features = ["registry-sqlite"] }
+erased-serde = "0.4.12"
+redactant = { version = "0.1.21", features = ["derive", "serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_json_canonicalizer = "0.4.1"

@@ -95,3 +95,11 @@ fn postgres_trail() {
 fn mysql_trail() {
     run("mysql", "AUDITANT_MYSQL_URL");
 }
+
+/// MariaDB goes through the same driver feature but is its own registry id (`mariadb`, not `mysql`);
+/// PersistAnt 0.29.10 declares its `Process` durability.
+#[cfg(feature = "mysql")]
+#[test]
+fn mariadb_trail() {
+    run("mariadb", "AUDITANT_MARIADB_URL");
+}

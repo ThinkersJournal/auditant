@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 - 2026-12-17 (allocated by pm-assist; not breaking)
+
+- CI: the `deny` job runs cargo-deny from the checksummed release binary of CodeRipper's composite action (no Docker Hub pull).
+
 ## 0.3.1 - 2026-12-15 (allocated by pm-assist; not breaking)
 
 - `SqliteTrail::write_checkpoint`, `checkpoint`, `latest_checkpoint`, `emit_checkpointed` (signs and stores a checkpoint every N records) and `verify_against`.

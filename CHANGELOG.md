@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-17 (allocated by pm-assist; **Breaking**: minimum Rust version 1.95)
+
+- **Breaking:** the minimum supported Rust version is now 1.95 (was 1.94).
+- `persistant` 0.28.11 -> 0.30.2, `redactant` 0.1.17 -> 0.1.21, `erased-serde` 0.4.11 -> 0.4.12.
+- CI: the backends job also runs against MariaDB 11.4; the MSRV job uses 1.95.
+
 ## 0.3.3 - 2026-12-17 (allocated by pm-assist; CI only)
 
 - CI: the `deny` job's cargo-deny action is repinned to the composite action's fixed defaults (`--all-features`, the Docker action's argument order).

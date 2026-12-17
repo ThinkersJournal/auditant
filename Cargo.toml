@@ -1,6 +1,6 @@
 [package]
 name = "auditant"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.95"
 description = "Structured audit events with an append-only, tamper-evident (BLAKE3 hash-chained, optionally Ed25519-checkpointed) trail over memory or SQL storage."
@@ -28,3 +28,6 @@ mysql = ["persistant/registry-mysql"]
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[package.metadata.docs.rs]
+all-features = true

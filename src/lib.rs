@@ -21,6 +21,7 @@ struct ReadmeDoctests;
 
 mod chain;
 mod checkpoint;
+mod dynamic;
 mod export;
 mod store;
 mod typed;
@@ -30,6 +31,7 @@ pub use chain::{
     verify_segment,
 };
 pub use checkpoint::{Checkpoint, CheckpointSigner};
+pub use dynamic::DynamicEvent;
 pub use ed25519_dalek::{SigningKey, VerifyingKey};
 pub use export::{Segment, SegmentHeader, segments};
 pub use persistant::registry::Endpoint;

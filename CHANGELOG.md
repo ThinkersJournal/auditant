@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6 - 2026-12-18 (allocated by pm-assist; docs only, not breaking)
+
+- Mutation record for `src/dynamic.rs` at `--jobs 1`. Docs only.
+
 ## 0.4.5 - 2026-12-18 (allocated by pm-assist; additive, not breaking)
 
 - `DynamicEvent`: events fed from a map, with a named disposition per field (ROADMAP row 14). A new public type; no `Error` variant added, no existing item changed.

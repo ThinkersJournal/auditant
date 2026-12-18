@@ -56,3 +56,7 @@ Nine tests were added, one or more per missed mutant. A second `--jobs 1` run ov
 | `store.rs:280`, `:291` `+=` to `*=` | **still timeouts** | the loop counter stays 0 and never ends; seen only as a hang, not an assertion |
 
 Not run again: the other 123 mutants of the first `--jobs 1` run are unchanged by these tests (new tests only add checks). The totals after this row are therefore not a fresh full run; a full rerun would give them.
+
+## `src/dynamic.rs` (2026-12-18, main 54c2b36, 0.4.5, `--jobs 1`, shared target dir `C:/cb/<n>`)
+
+`cargo mutants -j 1 --timeout-multiplier 4 --file src/dynamic.rs` (default features): **6 mutants: 2 caught, 0 missed, 4 unviable, 0 timeouts.** The file has little arithmetic or branching to mutate, so the count is small; the unviable ones are whole-function replacements that do not compile. The tests that catch them are in `tests/dynamic.rs`. This does not show that the fail-closed paths (no key gives redacted; empty schema, empty path and repeated path are errors) are tested beyond what those tests assert.

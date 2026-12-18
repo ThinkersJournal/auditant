@@ -108,7 +108,7 @@ fn a_malformed_checkpoint_signature_is_refused_not_a_panic() {
 #[test]
 fn namespaces_in_one_database_keep_separate_heads() {
     let dir = tempfile::tempdir().unwrap();
-    let ep = Endpoint::path(&dir.path().join("t.db"));
+    let ep = Endpoint::path(dir.path().join("t.db"));
     let a = SqliteTrail::open_backend("sqlite", &ep, "a").unwrap();
     let b = SqliteTrail::open_backend("sqlite", &ep, "b").unwrap();
     a.emit(ev(0)).unwrap();

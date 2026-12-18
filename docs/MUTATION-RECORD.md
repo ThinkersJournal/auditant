@@ -30,7 +30,7 @@ Not triaged for equivalence yet: a missed mutant is either a missing test or a c
 
 ## Reading it
 
-- The chain hash, the canonical-JSON step, signature checking and the single-writer conflict path are among the 153 caught; the table above is the gap, not a guarantee about anything outside the run.
+- 152 of the 188 are caught by an assertion; the table above and the timeouts are the gap. I did not check which area each caught mutant sits in, so this record says nothing about the chain hash, signature checking or the writer-conflict path beyond that count.
 - The typed arms and `unhex` and `recover` are the ones that touch stored data or recovery, so they come first; the Display and Debug mutants are cosmetic.
 
 ## Corrections: the first run (`--jobs 2`, same shared target dir)

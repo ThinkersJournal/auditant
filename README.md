@@ -81,7 +81,7 @@ assert!(!trail.records[0].body.to_string().contains("hunter2"));
 
 Known users: secretant-mcp uses auditant 0.3.1 as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
 
-The SQLite path needs no extra feature. The program below is the whole flow: `every` of 0 is refused.
+The SQLite path needs no extra feature. The program below is the whole flow. `every` must be at least 1; 0 is refused.
 
 ```rust
 use auditant::{Event, SigningKey, SqliteTrail};

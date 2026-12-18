@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! ROADMAP row 12, plain-file trail: a test-only build of the design in docs/OPEN-ROWS.md, built
+//! without a consumer (rule 6.31) and not announced. There is no public API: this module exists only
+//! under `cfg(test)`. The writer guard is `create_exclusive("rec/<seq>")`: whoever creates the file
+//! wins, so the store needs no compare-and-swap and no stored head. The head is the highest `rec/`
+//! key; a record either exists or does not, so there is no crash orphan to adopt.
+
+use crate::chain::{Error, Event, Record, next_record, verify};
+use persistant::blocking::registry::{self, BlobHandle, KvHandle};
+use persistant::capability::{CapabilityId, choose::Durability, provider::ProviderNeeds};
+use persistant::registry::Endpoint;
+use std::path::Path;
+
+fn key(seq: u64) -> String {
+    format!("rec/{seq:020}")
+}
+
+fn store_err(e: impl std::fmt::Display) -> Error {
+    Error::Store(e.to_string())
+}
+
+pub(crate) struct PlainTrail {
+    kv: KvHandle,
+}
+
+impl PlainTrail {
+    pub(crate) fn open(dir: &Path) -> Result<Self, Error> {
+        let caps = ["blob.read", "blob.list", "blob.create_exclusive"]
+            .iter()
+            .map(|c| CapabilityId::new(c.to_string()).expect("literal capability id"))
+            .collect();
+        let needs = ProviderNeeds::new(caps, Durability::Volatile);
+        let kv = registry::open_named("fs", &Endpoint::path(dir), &needs).map_err(store_err)?;
+        Ok(PlainTrail { kv })
+    }
+
+    fn blob(&self) -> BlobHandle<'_> {
+        self.kv.blob().expect("opened with blob needs")
+    }
+
+    /// The highest sequence number present, or `None` for an empty trail.
+    pub(crate) fn head_seq(&self) -> Result<Option<u64>, Error> {
+        let (mut after, mut last) = (None::<String>, None::<String>);
+        loop {
+            let page = self
+                .blob()
+                .list("rec/", after.as_deref(), 1000)
+                .map_err(store_err)?;
+            if let Some(e) = page.entries.last() {
+                last = Some(e.key.clone());
+            }
+            match page.next {
+                Some(n) => after = Some(n),
+                None => break,
+            }
+        }
+        last.map(|k| {
+            k.strip_prefix("rec/")
+                .and_then(|n| n.parse().ok())
+                .ok_or_else(|| Error::Corrupt(format!("unexpected key {k:?}")))
+        })
+        .transpose()
+    }
+
+    pub(crate) fn record(&self, seq: u64) -> Result<Option<Record>, Error> {
+        match self.blob().read(&key(seq)).map_err(store_err)? {
+            None => Ok(None),
+            Some(b) => serde_json::from_slice(&b)
+                .map(Some)
+                .map_err(|e| Error::Corrupt(e.to_string())),
+        }
+    }
+
+    /// Append believing the head is `head` (a sequence number). `Conflict` if someone created the
+    /// next record first.
+    pub(crate) fn emit_after(&self, head: Option<u64>, ev: Event) -> Result<Record, Error> {
+        let prev = match head {
+            Some(h) => Some(
+                self.record(h)?
+                    .ok_or_else(|| Error::Corrupt(format!("head names missing record {h}")))?,
+            ),
+            None => None,
+        };
+        let r = next_record(prev.as_ref(), ev)?;
+        let bytes = serde_json::to_vec(&r).map_err(store_err)?;
+        if self
+            .blob()
+            .create_exclusive(&key(r.seq), bytes)
+            .map_err(store_err)?
+        {
+            Ok(r)
+        } else {
+            Err(Error::Conflict { seq: r.seq })
+        }
+    }
+
+    pub(crate) fn emit(&self, ev: Event) -> Result<Record, Error> {
+        self.emit_after(self.head_seq()?, ev)
+    }
+
+    pub(crate) fn verify_all(&self) -> Result<Option<String>, Error> {
+        let mut records = Vec::new();
+        while let Some(r) = self.record(records.len() as u64)? {
+            records.push(r);
+        }
+        verify(&records)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::collections::BTreeSet;
+    use std::process::Command;
+
+    const WINS: u64 = 40;
+    const DIR: &str = "AUDITANT_PLAIN_DIR";
+    const ID: &str = "AUDITANT_PLAIN_ID";
+
+    fn ev(n: u64, who: &str) -> Event {
+        Event {
+            time: "2026-12-18T00:00:00Z".into(),
+            schema: "plain/1".into(),
+            key_id: None,
+            body: json!({"writer": who, "n": n}),
+        }
+    }
+
+    #[test]
+    fn emit_verify_and_reopen() {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        assert_eq!(t.head_seq().unwrap(), None);
+        assert_eq!(t.verify_all().unwrap(), None);
+        for i in 0..4 {
+            assert_eq!(t.emit(ev(i, "x")).unwrap().seq, i);
+        }
+        let head = t.verify_all().unwrap();
+        assert!(head.is_some());
+        drop(t);
+        let t = PlainTrail::open(d.path()).unwrap();
+        assert_eq!(t.head_seq().unwrap(), Some(3));
+        assert_eq!(t.emit(ev(4, "x")).unwrap().seq, 4);
+        t.verify_all().unwrap();
+    }
+
+    #[test]
+    fn a_second_writer_from_the_same_head_conflicts() {
+        let d = tempfile::tempdir().unwrap();
+        let (a, b) = (
+            PlainTrail::open(d.path()).unwrap(),
+            PlainTrail::open(d.path()).unwrap(),
+        );
+        a.emit(ev(0, "a")).unwrap();
+        let head = a.head_seq().unwrap();
+        a.emit_after(head, ev(1, "a")).unwrap();
+        assert_eq!(
+            b.emit_after(head, ev(1, "b")),
+            Err(Error::Conflict { seq: 1 })
+        );
+        assert_eq!(a.verify_all().unwrap(), b.verify_all().unwrap());
+    }
+
+    #[test]
+    fn a_replaced_record_is_noticed_by_verify() {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        for i in 0..3 {
+            t.emit(ev(i, "x")).unwrap();
+        }
+        let mut forged = t.record(1).unwrap().unwrap();
+        forged.body = json!({"writer": "evil"});
+        // overwrite the file directly, below the trail
+        std::fs::write(
+            d.path().join("rec").join(format!("{:020}", 1)),
+            serde_json::to_vec(&forged).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(t.verify_all(), Err(Error::HashMismatch { seq: 1 }));
+    }
+
+    #[test]
+    fn child_plain_writer() {
+        let (Some(dir), Ok(id)) = (std::env::var_os(DIR), std::env::var(ID)) else {
+            return;
+        };
+        let t = PlainTrail::open(Path::new(&dir)).unwrap();
+        let (mut won, mut lost) = (vec![], 0u64);
+        while (won.len() as u64) < WINS {
+            match t.emit(ev(won.len() as u64, &id)) {
+                Ok(r) => won.push(r.seq),
+                Err(Error::Conflict { .. }) => lost += 1,
+                Err(e) => panic!("writer {id}: {e}"),
+            }
+        }
+        println!("PL-WON {id} {won:?}");
+        println!("PL-LOST {id} {lost}");
+    }
+
+    fn field<'a>(text: &'a str, tag: &str) -> &'a str {
+        text.lines()
+            .find_map(|l| l.find(tag).map(|i| &l[i + tag.len()..]))
+            .unwrap_or_else(|| panic!("no {tag} line:\n{text}"))
+    }
+
+    #[test]
+    fn two_processes_never_win_the_same_sequence_number() {
+        let d = tempfile::tempdir().unwrap();
+        drop(PlainTrail::open(d.path()).unwrap());
+        let spawn = |id: &str| {
+            Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "plain::tests::child_plain_writer",
+                    "--exact",
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env(DIR, d.path())
+                .env(ID, id)
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        };
+        let (a, b) = (spawn("a"), spawn("b"));
+        let (mut all, mut total, mut lost) = (BTreeSet::new(), 0usize, 0u64);
+        for c in [a, b] {
+            let out = c.wait_with_output().unwrap();
+            assert!(out.status.success(), "a writer failed");
+            let text = String::from_utf8(out.stdout).unwrap();
+            let won = field(&text, "PL-WON ");
+            let list = &won[won.find('[').unwrap() + 1..won.rfind(']').unwrap()];
+            for s in list.split(',').map(|x| x.trim().parse::<u64>().unwrap()) {
+                total += 1;
+                all.insert(s);
+            }
+            lost += field(&text, "PL-LOST ")
+                .rsplit(' ')
+                .next()
+                .unwrap()
+                .parse::<u64>()
+                .unwrap();
+        }
+        eprintln!("plain cross-process: {total} wins, {lost} lost races");
+        assert_eq!(total as u64, 2 * WINS);
+        assert_eq!(all.len(), total, "a sequence number was won twice");
+        assert_eq!(all, (0..2 * WINS).collect::<BTreeSet<_>>(), "a gap");
+        let t = PlainTrail::open(d.path()).unwrap();
+        assert_eq!(t.head_seq().unwrap(), Some(2 * WINS - 1));
+        t.verify_all().unwrap();
+    }
+}

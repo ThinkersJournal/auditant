@@ -129,14 +129,24 @@ impl SqliteTrail {
         {
             return Err(Error::Conflict { seq: r.seq });
         }
-        self.advance_head(
+        match self.advance_head(
             head.as_ref(),
             &Head {
                 seq: r.seq,
                 hash: r.hash.clone(),
             },
-        )?;
-        Ok(r)
+        ) {
+            Ok(()) => Ok(r),
+            // The head already names a record that is exactly the one this writer stored (it was
+            // moved by crash recovery in another opener), so this append succeeded.
+            Err(Error::Conflict { .. }) if self.landed(&r)? => Ok(r),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// True when `r` is stored and the head has reached it (the head may have moved on).
+    fn landed(&self, r: &Record) -> Result<bool, Error> {
+        Ok(self.head()?.is_some_and(|h| h.seq >= r.seq) && self.record(r.seq)?.as_ref() == Some(r))
     }
 
     /// The ONE place the head moves (ROADMAP row 11 swaps its body for PersistAnt's typed helper).
@@ -186,13 +196,18 @@ impl SqliteTrail {
             )));
         }
         check_hash(&orphan)?;
-        self.advance_head(
+        match self.advance_head(
             head.as_ref(),
             &Head {
                 seq: orphan.seq,
-                hash: orphan.hash,
+                hash: orphan.hash.clone(),
             },
-        )
+        ) {
+            Ok(()) => Ok(()),
+            // The head already reaches this record: nothing left to adopt.
+            Err(Error::Conflict { .. }) if self.landed(&orphan)? => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     fn ck_key(&self, seq: u64) -> String {
@@ -310,5 +325,43 @@ impl SqliteTrail {
     #[doc(hidden)]
     pub fn raw(&self) -> &KvHandle {
         &self.kv
+    }
+}
+
+#[cfg(test)]
+mod landed_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ev(n: u64, who: &str) -> Event {
+        Event {
+            time: "2026-12-18T00:00:00Z".into(),
+            schema: "t/1".into(),
+            key_id: None,
+            body: json!({"writer": who, "n": n}),
+        }
+    }
+
+    /// `landed` is how an append that lost the head compare-and-swap decides whether its own record
+    /// got in. It must compare the whole record, not just that something sits at that sequence number.
+    #[test]
+    fn landed_means_this_exact_record_is_stored_and_the_head_has_reached_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = SqliteTrail::open(&dir.path().join("t.db")).unwrap();
+        let r0 = t.emit(ev(0, "a")).unwrap();
+        let r1 = t.emit(ev(1, "a")).unwrap();
+        assert!(t.landed(&r0).unwrap());
+        assert!(t.landed(&r1).unwrap()); // the head has moved past r0, r0 is still ours
+        // another writer's record for the same sequence number: a different body, a valid hash
+        let other = next_record(Some(&r0), ev(1, "b")).unwrap();
+        assert_eq!(other.seq, r1.seq);
+        assert_ne!(other.hash, r1.hash);
+        assert!(
+            !t.landed(&other).unwrap(),
+            "a different record at the same seq is not ours"
+        );
+        // a record the head has not reached
+        let next = next_record(Some(&r1), ev(2, "a")).unwrap();
+        assert!(!t.landed(&next).unwrap());
     }
 }

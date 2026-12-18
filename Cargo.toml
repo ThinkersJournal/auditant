@@ -1,6 +1,6 @@
 [package]
 name = "auditant"
-version = "0.4.7"
+version = "0.4.8"
 edition = "2024"
 rust-version = "1.95"
 description = "Structured audit events with an append-only, tamper-evident (BLAKE3 hash-chained, optionally Ed25519-checkpointed) trail over memory or SQL storage."
@@ -25,9 +25,12 @@ ed25519-dalek = "3.0.0"
 # Server backends for `SqliteTrail::open_backend` (tests/backends.rs; CI runs them against service containers).
 postgres = ["persistant/registry-postgres"]
 mysql = ["persistant/registry-mysql"]
+# Private (not part of the API): builds the test-only `fence` and `plain` modules outside `cfg(test)` so cargo-mutants can mutate them.
+__plain = []
 
 [dev-dependencies]
 tempfile = "3.27.0"
+proptest = "1.12.0"
 
 [package.metadata.docs.rs]
 all-features = true

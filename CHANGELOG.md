@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4 - 2026-12-18 (allocated by pm-assist; tests and docs only, not breaking)
+
+- Nine tests for the mutants the mutation record listed as missed, and a `--jobs 1` rerun of the affected functions recorded in docs/MUTATION-RECORD.md. No library change.
+
 ## 0.4.3 - 2026-12-17 (allocated by pm-assist; docs only, not breaking)
 
 - Docs: mutation-testing record (188 mutants) and a ROADMAP follow-up row. No code change.

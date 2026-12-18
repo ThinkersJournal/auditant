@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (version to be allocated by pm-assist; a fix, not breaking)
+## 0.4.8 - 2026-12-18 (allocated by pm-assist; fix, not breaking)
 
 - **Fix:** `SqliteTrail::open` no longer reports a `Conflict` for a record this writer stored, and `emit` no longer returns `Conflict` for a record it stored. A different writer's record at the same sequence number still conflicts.
 - Tests and docs: property tests over the verifier, a two-process append test, `docs/OPEN-ROWS.md` (rows 11 and 12 decisions), two more examples, a test-only plain-file trail (no public API).

@@ -36,3 +36,23 @@ Not triaged for equivalence yet: a missed mutant is either a missing test or a c
 ## Corrections: the first run (`--jobs 2`, same shared target dir)
 
 That run reported 153 caught, 12 missed, 21 unviable, 2 timeouts. Against the `--jobs 1` run: the 12 missed mutants are the same 12 (identical list); the two `store.rs` timeouts are the same; one mutant differs, `src/chain.rs:182` (`delete !` in `next_record`), caught at `--jobs 2` and a timeout at `--jobs 1`. So one "caught" overstated (153 became 152 and 2 timeouts became 3). The cause was not investigated; the lesson is to run `--jobs 1`, and to read a timeout as "not caught by an assertion".
+
+## Row 21 triage (2026-12-17, `tests/mutant_triage.rs`, `--jobs 1`, shared target dir `C:/cb/<n>`)
+
+Nine tests were added, one or more per missed mutant. A second `--jobs 1` run over the mutants of the affected functions (filters on `Display for Error`, `verify_segment`, `unhex`, `Segment::follows`, `Segment::starts_trail`, `Debug for SqliteTrail`, `head_key`, `SqliteTrail::recover`, `Collect`, `next_record`, `verify_against`, `verify_all`; 65 mutants, 61 caught, 1 unviable, 2 timeouts, 1 missed) gives:
+
+| Mutant | Now | By |
+|---|---|---|
+| `Display for Error::fmt` empty | caught | `error_display_says_which_record_and_what` |
+| `verify_segment` `>` to `==` and to `>=` (seq limit) | caught | `verify_segment_accepts_seq_at_the_limit_and_refuses_one_beyond` |
+| `unhex` `\|\|` to `&&` | caught | `a_malformed_checkpoint_signature_is_refused_not_a_panic` (odd and multi-byte signatures must be `BadSignature`, not a panic) |
+| `Segment::follows`, `starts_trail` `&&` to `\|\|` | caught | `segment_follows_needs_both_the_seq_and_the_link`, `segment_starts_trail_needs_both_seq_zero_and_genesis_prev` |
+| `Debug for SqliteTrail` empty | caught | `sqlite_trail_debug_names_the_type` |
+| `head_key` to `""` and to `"xyzzy"` | caught | `namespaces_in_one_database_keep_separate_heads` |
+| `recover` `\|\|` to `&&` | caught | `an_orphan_with_a_valid_hash_but_the_wrong_link_is_refused_on_open` |
+| `Collect::field` delete `Fingerprint` arm | caught | `a_fingerprint_field_with_a_key_is_stored_as_a_fingerprint` |
+| `chain.rs:182` `delete !` in `next_record` | caught in this run (timeout in the first `--jobs 1` run, caught at `--jobs 2`) | existing tests; the earlier timeout was not reproduced, so it is noted as unstable, not explained |
+| `Collect::field` delete `Redacted` arm | **still missed: equivalent** | the catch-all arm `_ => json!({"d": "redacted"})` produces the identical value, so deleting the explicit arm changes no output |
+| `store.rs:280`, `:291` `+=` to `*=` | **still timeouts** | the loop counter stays 0 and never ends; seen only as a hang, not an assertion |
+
+Not run again: the other 123 mutants of the first `--jobs 1` run are unchanged by these tests (new tests only add checks). The totals after this row are therefore not a fresh full run; a full rerun would give them.

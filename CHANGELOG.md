@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7 - 2026-12-18 (allocated by pm-assist; dependency update, not breaking)
+
+- Dependencies: `persistant` 0.30.20, `serde` 1.0.230 and `serde_json` 1.0.157 as minimum versions; CI repinned to the current portfolio workflow. No behaviour change.
+
 ## 0.4.6 - 2026-12-18 (allocated by pm-assist; docs only, not breaking)
 
 - Mutation record for `src/dynamic.rs` at `--jobs 1`. Docs only.

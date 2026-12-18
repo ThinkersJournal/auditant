@@ -2,7 +2,7 @@
 
 ## 0.4.9 - 2026-12-18 (allocated by pm-assist; tests and docs, not breaking)
 
-- `SqliteTrail::open` no longer reports a `Conflict` for a record this writer stored; a different writer's record at the same sequence number still conflicts.
+- Tests and docs: `settle` helper with a direct test, a two-writer property test, a registry README trial, README wording, ROADMAP row 25.
 - README: one sentence about `every` reworded.
 
 ## 0.4.8 - 2026-12-18 (allocated by pm-assist; fix, not breaking)

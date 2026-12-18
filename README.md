@@ -108,6 +108,10 @@ let head_hash = trail.verify_against(&latest, &key.verifying_key()).unwrap(); //
 assert!(head_hash.is_some());
 ```
 
+## Examples
+
+Runnable programs in `examples/` (CI runs each one and each asserts its result): `mem_trail` (append, verify, an edit caught), `typed_event`, `dynamic_event`, `segments_jsonl` (export and verify a segment), `sqlite_checkpoints` (SQLite trail with signed checkpoints). Run one with `cargo run --example mem_trail`.
+
 ## Limits
 
 Three limits, stated up front:

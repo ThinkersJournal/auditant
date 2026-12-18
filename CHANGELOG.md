@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3 - 2026-12-17 (allocated by pm-assist; docs only, not breaking)
+
+- Docs: mutation-testing record (188 mutants) and a ROADMAP follow-up row. No code change.
+
 ## 0.4.2 - 2026-12-17 (allocated by pm-assist; docs only, not breaking)
 
 - Docs: README fixes found by a fresh-eyes trial, with the trial record in docs/FRESH-EYES-TRIAL.md. No code change.

@@ -13,11 +13,11 @@ exclude = ["HANDOFF.md", ".github/", ".coderipper.toml", ".gitattributes"]
 
 [dependencies]
 blake3 = "1.8.7"
-persistant = { version = "0.30.2", features = ["registry-sqlite"] }
+persistant = { version = "0.30.20", features = ["registry-sqlite"] }
 erased-serde = "0.4.12"
 redactant = { version = "0.1.21", features = ["derive", "serde"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 serde_json_canonicalizer = "0.4.1"
 ed25519-dalek = "3.0.0"
 

@@ -129,18 +129,24 @@ impl SqliteTrail {
         {
             return Err(Error::Conflict { seq: r.seq });
         }
-        match self.advance_head(
+        let moved = self.advance_head(
             head.as_ref(),
             &Head {
                 seq: r.seq,
                 hash: r.hash.clone(),
             },
-        ) {
-            Ok(()) => Ok(r),
-            // The head already names a record that is exactly the one this writer stored (it was
-            // moved by crash recovery in another opener), so this append succeeded.
-            Err(Error::Conflict { .. }) if self.landed(&r)? => Ok(r),
-            Err(e) => Err(e),
+        );
+        self.settle(moved, &r)?;
+        Ok(r)
+    }
+
+    /// The outcome of moving the head to `r`. A `Conflict` is not a failure when the head already
+    /// reaches a record that is exactly `r` (another opener's recovery moved it), so the append
+    /// succeeded; a conflict over a different record stays a conflict.
+    fn settle(&self, moved: Result<(), Error>, r: &Record) -> Result<(), Error> {
+        match moved {
+            Err(Error::Conflict { .. }) if self.landed(r)? => Ok(()),
+            other => other,
         }
     }
 
@@ -196,18 +202,14 @@ impl SqliteTrail {
             )));
         }
         check_hash(&orphan)?;
-        match self.advance_head(
+        let moved = self.advance_head(
             head.as_ref(),
             &Head {
                 seq: orphan.seq,
                 hash: orphan.hash.clone(),
             },
-        ) {
-            Ok(()) => Ok(()),
-            // The head already reaches this record: nothing left to adopt.
-            Err(Error::Conflict { .. }) if self.landed(&orphan)? => Ok(()),
-            Err(e) => Err(e),
-        }
+        );
+        self.settle(moved, &orphan)
     }
 
     fn ck_key(&self, seq: u64) -> String {
@@ -363,5 +365,34 @@ mod landed_tests {
         // a record the head has not reached
         let next = next_record(Some(&r1), ev(2, "a")).unwrap();
         assert!(!t.landed(&next).unwrap());
+    }
+
+    /// `settle` turns a lost head race into success only for a record that is already in; both the
+    /// append and the open-time recovery go through it.
+    #[test]
+    fn settle_keeps_a_conflict_unless_the_record_is_already_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = SqliteTrail::open(&dir.path().join("t.db")).unwrap();
+        let r0 = t.emit(ev(0, "a")).unwrap();
+        let conflict = || Err(Error::Conflict { seq: 1 });
+        // ours and in: the conflict is not a failure
+        assert!(t.settle(conflict(), &r0).is_ok());
+        // another writer's record for the same seq, and one the head has not reached: still a conflict
+        let other = next_record(None, ev(0, "b")).unwrap();
+        assert!(matches!(
+            t.settle(conflict(), &other),
+            Err(Error::Conflict { .. })
+        ));
+        let ahead = next_record(Some(&r0), ev(1, "a")).unwrap();
+        assert!(matches!(
+            t.settle(conflict(), &ahead),
+            Err(Error::Conflict { .. })
+        ));
+        // a success stays a success, another error passes through
+        assert!(t.settle(Ok(()), &ahead).is_ok());
+        assert!(matches!(
+            t.settle(Err(Error::Corrupt("x".into())), &r0),
+            Err(Error::Corrupt(_))
+        ));
     }
 }

@@ -66,3 +66,16 @@ Agent: Sonnet sub-agent (model pinned), given ONLY the README plus a path depend
 - Task 3 (SQLite trail, signed checkpoint every 2 records, verify): the README named the calls but gave no signatures, so the agent built rustdoc (59 s) and read it; then it worked first compile.
 - Gaps named: no code for storage/checkpoints; `SigningKey`/`VerifyingKey` re-export and `from_bytes(&[u8; 32])` / `.verifying_key()` not mentioned; `every` semantics (checkpoint when seq + 1 is a multiple of N, so N = 2 gives records 1 and 3; 0 refused; `time` is the caller's UTC RFC 3339); `open` takes `&Path`; `emit` on `SqliteTrail` takes `&self`; what `verify_against` returns (head hash); what `key_id: None` means.
 - Action: the README gains a runnable (doctested) SQLite and checkpoint snippet that states each of these. Limit: one agent, Windows only, SQLite only (not postgres, mysql or mariadb).
+
+# Trial 4 (2026-12-18), from crates.io: auditant 0.4.8
+
+Agent: Sonnet sub-agent (model pinned), a registry dependency `auditant = "0.4.8"` only (no path dependency), README read from the crates.io README API. Windows. `cargo tree` / `cargo metadata`: auditant 0.4.8 from `registry+https://github.com/rust-lang/crates.io-index`.
+
+- **PASS for all four README snippets**: emit/tamper/verify (`HashMismatch { seq: 0 }`), typed event (password absent, `role` kept), SQLite trail with a signed checkpoint every 2 records (checkpoints returned at n=1 and n=3; `verify_against` returned the head hash), `DynamicEvent` (body identical to the typed one). Each compiled and ran first time.
+- Gaps named: the SQLite snippet needs `tempfile` (not stated); `redactant` needs `--features derive` with no command given; snippets are bare statements (wrap in `fn main`); the second value of `emit_checkpointed` is not described; the sentence "`every` of 0 is refused" read as garbled (reworded); the README's `!contains("hunter2")` check in the dynamic snippet is trivially true because that value is never passed in.
+- docs.rs: the 0.4.8 documentation build failed (docs.rs build 5929846, nightly 1.102.0-nightly 2026-12-17, `--all-features`); the errors are in dependencies (`opendal-core` 0.60.0 E0477, `persistant-kv` 0.30.20 E0311), not in auditant. docs.rs shows 0.3.1 as the last good build, so rustdoc for 0.4.8 is not available there.
+
+Limit: one agent, Windows only, SQLite only. Readme text came from the registry, rustdoc was not used.
+
+— lane: auditant
+

@@ -4,6 +4,8 @@ Structured events and an append-only, tamper-evident (hash-chained) audit trail.
 pre-1.0 crate: a one-hash chain over RFC 8785 canonical JSON (BLAKE3), an in-memory trail, a SQLite-backed trail through PersistAnt, signed
 checkpoints, and segments with export. `time` must be UTC RFC 3339 (`...Z`). The plan is `docs/DESIGN.md`; the work list is `ROADMAP.md`.
 
+API docs for 0.4.8 are not on docs.rs yet (a nightly compiler regression breaks a dependency's doc build); this README and the source docs are the reference. The snippets below are bare statements: put them in a `fn main` (or a test) of a crate that depends on `auditant`, `serde_json`, and, where used, `redactant` and `tempfile`.
+
 **Recommended path: `typed_event`.** It builds the record body from a RedactAnt `#[derive(Redact)]` value, storing each field's disposition
 instead of withheld values (see "Typed events" below). A hand-built `Event` body is an untyped JSON value stored as given, so on that path
 nothing here stops a secret landing in a body.
@@ -31,7 +33,7 @@ assert!(verify(&trail.records).is_err());
 
 ## Typed events (recommended)
 
-Also add `redactant` with its `derive` feature. A `#[redact(keep)]` field is stored; a `#[redact]` field or a `Secret` is recorded only as redacted.
+Also add `redactant` with its `derive` feature (`cargo add redactant --features derive`). A `#[redact(keep)]` field is stored; a `#[redact]` field or a `Secret` is recorded only as redacted.
 
 ```rust
 use auditant::{typed_event, verify, MemTrail};
@@ -81,7 +83,7 @@ assert!(!trail.records[0].body.to_string().contains("hunter2"));
 
 Known users: secretant-mcp uses auditant 0.3.1 as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
 
-The SQLite path needs no extra feature. The program below is the whole flow: `every` of 0 is refused.
+The SQLite path needs no extra feature; the program below also uses `tempfile` (`cargo add tempfile`). It is the whole flow. `every` must be at least 1; 0 is refused.
 
 ```rust
 use auditant::{Event, SigningKey, SqliteTrail};

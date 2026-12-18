@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.9 - 2026-12-18 (allocated by pm-assist; tests and docs, not breaking)
+
+- `SqliteTrail::open` no longer reports a `Conflict` for a record this writer stored; a different writer's record at the same sequence number still conflicts.
+- README: one sentence about `every` reworded.
+
 ## 0.4.8 - 2026-12-18 (allocated by pm-assist; fix, not breaking)
 
 - **Fix:** `SqliteTrail::open` no longer reports a `Conflict` for a record this writer stored, and `emit` no longer returns `Conflict` for a record it stored. A different writer's record at the same sequence number still conflicts.

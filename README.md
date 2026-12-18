@@ -55,6 +55,26 @@ let body = trail.records[0].body.to_string();
 assert!(body.contains("admin") && !body.contains("hunter2"));
 ```
 
+## Dynamic events
+
+When the fields are not known at compile time, `DynamicEvent` builds the same body from calls that each name a disposition: `redact(path)`, `fingerprint(path, bytes)` (redacted when the context holds no key) or `keep(path, &value)`. Only `keep` stores a value, and nothing checks that the value is safe to keep: that is your decision at each call. An empty schema or path, or a path given twice, makes `build` return an error.
+
+```rust
+use auditant::{verify, DynamicEvent, MemTrail};
+use redactant::Context;
+
+let cx = Context::without_key();
+let ev = DynamicEvent::new("login/1", &cx)
+    .keep("role", "admin")
+    .redact("password")
+    .build("2026-12-18T00:00:00Z")
+    .unwrap();
+let mut trail = MemTrail::default();
+trail.emit(ev).unwrap();
+assert!(verify(&trail.records).is_ok());
+assert!(!trail.records[0].body.to_string().contains("hunter2"));
+```
+
 ## Storage, checkpoints and who uses it
 
 `SqliteTrail::open` keeps the trail in a SQLite file; with the `postgres` or `mysql` features `open_backend` opens a server through PersistAnt (PostgreSQL 16.15, MySQL 8.4.11 and MariaDB 11.4, id `mariadb`, are the tested servers). `emit_checkpointed` signs a checkpoint every N records, and `verify_against` checks the whole trail against one under the public key; `cargo run --example sqlite_checkpoints` shows it. A checkpoint kept only beside the trail is within the writer's reach: copy it elsewhere for the tail-truncation guarantee. Upgrade notes are in `docs/UPGRADING.md`.

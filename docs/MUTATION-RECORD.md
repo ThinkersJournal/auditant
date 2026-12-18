@@ -52,7 +52,7 @@ Nine tests were added, one or more per missed mutant. A second `--jobs 1` run ov
 | `recover` `\|\|` to `&&` | caught | `an_orphan_with_a_valid_hash_but_the_wrong_link_is_refused_on_open` |
 | `Collect::field` delete `Fingerprint` arm | caught | `a_fingerprint_field_with_a_key_is_stored_as_a_fingerprint` |
 | `chain.rs:182` `delete !` in `next_record` | caught in this run (timeout in the first `--jobs 1` run, caught at `--jobs 2`) | existing tests; the earlier timeout was not reproduced, so it is noted as unstable, not explained |
-| `Collect::field` delete `Redacted` arm | **still missed: equivalent** | the deleted arm is `Disposition::Redacted => json!({"d": "redacted"}),` (`src/typed.rs:31`) and the catch-all arm `_ => json!({"d": "redacted"}),` (`src/typed.rs:44`, "Disposition is non-exhaustive: an unknown one fails closed") produces the identical value, so deleting the explicit arm changes no output |
+| `Collect::field` delete `Redacted` arm | **still missed: equivalent** | the deleted arm is `Disposition::Redacted => json!({"d": "redacted"}),` (`src/typed.rs:31`) and the catch-all arm `_ => json!({"d": "redacted"}),` (`src/typed.rs:41`, "Disposition is non-exhaustive: an unknown one fails closed") produces the identical value, so deleting the explicit arm changes no output |
 | `store.rs:280`, `:291` `+=` to `*=` | **still timeouts** | the loop counter stays 0 and never ends; seen only as a hang, not an assertion |
 
 Not run again: the other 123 mutants of the first `--jobs 1` run are unchanged by these tests (new tests only add checks). The totals after this row are therefore not a fresh full run; a full rerun would give them.

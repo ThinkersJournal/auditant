@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5 - 2026-12-18 (allocated by pm-assist; additive, not breaking)
+
+- `DynamicEvent`: events fed from a map, with a named disposition per field (ROADMAP row 14). A new public type; no `Error` variant added, no existing item changed.
+
 ## 0.4.4 - 2026-12-18 (allocated by pm-assist; tests and docs only, not breaking)
 
 - Nine tests for the mutants the mutation record listed as missed, and a `--jobs 1` rerun of the affected functions recorded in docs/MUTATION-RECORD.md. No library change.

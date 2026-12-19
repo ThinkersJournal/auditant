@@ -1,8 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Examples: `mem_trail` and `typed_event`; CI runs every example. README `Examples` section.
+- Docs: `docs/YANK-POLICY.md`, ROADMAP row 26 (MSRV measured), full mutation rerun in `docs/MUTATION-RECORD.md`. No library change.
+
 ## 0.4.9 - 2026-12-18 (allocated by pm-assist; tests and docs, not breaking)
 
-- Tests and docs: `settle` helper with a direct test, a two-writer property test, a registry README trial, README wording, ROADMAP row 25.
+- `SqliteTrail::open` no longer reports a `Conflict` for a record this writer stored; a different writer's record at the same sequence number still conflicts.
 - README: one sentence about `every` reworded.
 
 ## 0.4.8 - 2026-12-18 (allocated by pm-assist; fix, not breaking)

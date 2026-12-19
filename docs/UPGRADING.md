@@ -1,5 +1,10 @@
 # Upgrading
 
+## 0.4.x to the next minor
+
+- `Head` has a new public field `epoch`. Add `epoch: 0` wherever you build a `Head` with a struct literal. Heads already stored read as epoch 0 and are written back with the same bytes, so existing trails open, verify and take appends unchanged.
+- `emit_fenced` and `emit_after_fenced` append under a fencing token. A trail that has had a fenced append refuses `emit` and `emit_after` (token 0) with `Conflict`; a version from before this change cannot append to such a trail (its head swap loses), and can still read and verify it.
+
 ## 0.3.x to 0.4.0
 
 - The minimum Rust version is 1.95 (was 1.94). Nothing in the API changed.

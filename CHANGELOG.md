@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking (struct literal):** `Head` has a new public field `epoch`. A head stored by an earlier version reads as epoch 0 and its bytes are unchanged; code that builds a `Head` with a struct literal must add `epoch: 0`.
+- New: `SqliteTrail::emit_fenced` and `emit_after_fenced` take a fencing token (PersistAnt `Lease::token`); a token below the head's epoch is refused with `Conflict` and nothing is written. `emit` and `emit_after` use token 0.
+
 ## 0.4.10 - 2026-12-19 (allocated by pm-assist; examples, tests and docs, not breaking)
 
 - Examples: `mem_trail` and `typed_event`; CI runs every example. README `Examples` section.

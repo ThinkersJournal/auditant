@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! ROADMAP row 11, design spike (test-only; ships nothing public): what the fencing-token check
-//! would be, tested against a fake lease so the rule is fixed before a multi-process user exists.
+//! ROADMAP row 11: the fencing-token check, tested against a fake lease.
 //!
 //! The rule: a head carries the highest fencing `epoch` that has written to it. A write made under
 //! token `t` is accepted when `t >= epoch` and then sets the epoch to `t`; a token below the epoch
 //! belongs to a holder that lost its lease, and is refused even if its expected head still matches
 //! (for example after a pause). PersistAnt's `Lease::token` is strictly greater for each later
-//! holder of one key (`lock.fencing`), which is what makes this rule sound. It is NOT wired in: the
-//! stored head has no `epoch` field and `SqliteTrail` takes no lease (docs/OPEN-ROWS.md).
+//! holder of one key (`lock.fencing`), which is what makes this rule sound. `SqliteTrail` applies
+//! it in `emit_fenced` / `emit_after_fenced`; it does not take the lease itself (docs/OPEN-ROWS.md).
 
 /// Why a fenced write was refused.
 #[derive(Debug, PartialEq, Eq)]

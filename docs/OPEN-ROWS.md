@@ -14,6 +14,26 @@ Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Nobody has asked 
 
 **Smallest tested slice, shipped as test-only code:** `src/fence.rs` (`#[cfg(test)]`, nothing public) fixes the rule (`admit(head_epoch, token)`: refuse `token < epoch`, else the epoch becomes `token`) and tests it against a fake lease, with a known-bad control (a head that ignores tokens admits the stale holder). It does not show any interaction with PersistAnt's real `Lease`, or a concurrent test; those need prerequisites 1 to 3.
 
+## Row 11, design note: how the fencing token would land (written 2026-12-19, no code)
+
+**Consumer.** None has asked. It would be a deployment that runs more than one writer process on one trail and takes a PersistAnt lease per writer. secretant-mcp is the nearest candidate and uses one process today.
+
+**The change, in four parts.**
+1. `Head` gains `epoch: u64` with `#[serde(default)]`, so a head stored by an earlier version (`{"seq":..,"hash":..}`) reads as epoch 0.
+2. `advance_head` takes the writer's token. The rule is `fence::admit`: refuse a token below the stored epoch; otherwise the new head carries `epoch = token`. A writer with no lease passes token 0, which is admitted only while the stored epoch is 0, so existing single-writer use is unchanged.
+3. **The compare-and-swap compares bytes.** `advance_head` re-serializes the expected head to build the "old" value. If `epoch` always serialized, an old stored head would be rewritten as `{"seq":..,"hash":..,"epoch":0}`, no longer equal to what is stored, and every append on an existing trail would lose its compare-and-swap. Two safe ways: `#[serde(skip_serializing_if = "is_zero")]` so epoch 0 serializes exactly as before, or compare against the bytes just read instead of a re-serialization. The migration test must pin whichever is chosen.
+4. Taking a lease: `SqliteTrail` would hold a `Lease` (a key under the trail's namespace, `lock.fencing` backends only; a blob store is refused at open when fencing is asked for) and pass `lease.token()` into each append. Releasing or losing it makes the next append fail with the existing `Conflict`.
+
+**Compatibility.** A reader from before the change ignores an unknown `epoch` field (the head type does not deny unknown fields), so it still opens, verifies and reads a trail written after. An old writer appending to an epoch>0 trail re-serializes the head without `epoch`, which no longer matches the stored bytes, so it gets `Conflict` and writes nothing: it fails closed. Public API: `Head` is a public struct with public fields, so a new field breaks code that builds a `Head` with a struct literal; that makes it a 0.x minor change, allocated by the gate, and needs an UPGRADING entry.
+
+**Tests that must exist before it ships.**
+- Migration: a head written by the previous version (bytes literal) reads back as epoch 0, and an append on that trail succeeds (this catches the byte-comparison trap in part 3).
+- Two-process stale holder: process A takes a lease and pauses, B takes a greater token and appends, A resumes with its old expected head and is refused; known-bad control: the same run with the token ignored lets A through.
+- An old-writer simulation: a head with `epoch` present, then a write that re-serializes it without `epoch`, gets `Conflict`.
+- Mutation run of the changed `advance_head` at `--jobs 1`, recorded in `docs/MUTATION-RECORD.md`.
+
+**Still open.** Whether the token should also stamp each record (it need not: the head is the only guarded write), and whether a lease should be per trail or per process.
+
 ## ROADMAP row 12: the plain-file trail
 
 **Blocker.** The single-writer guard needs `kv.compare_and_swap`; PersistAnt's plain-file store (`fs`) is a blob store and refuses it. Owner: the persistant lane (blob compare-and-swap). No [ASK] sent, because no consumer has asked.

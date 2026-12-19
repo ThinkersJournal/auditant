@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.10 - 2026-12-19 (allocated by pm-assist; examples, tests and docs, not breaking)
 
 - Examples: `mem_trail` and `typed_event`; CI runs every example. README `Examples` section.
 - Docs: `docs/YANK-POLICY.md`, ROADMAP row 26 (MSRV measured), full mutation rerun in `docs/MUTATION-RECORD.md`. No library change.

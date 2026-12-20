@@ -58,6 +58,7 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

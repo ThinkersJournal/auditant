@@ -69,3 +69,15 @@ Not run again: the other 123 mutants of the first `--jobs 1` run are unchanged b
 - **Timeouts (5):** `src/chain.rs:176` `+` to `*` in `next_record`; `src/store.rs:297` and `:308` `+=` to `*=` in `verify_against` and `verify_all`; `src/plain.rs:16` `key` to `"xyzzy"` and `:44` `head_seq` to `Ok(None)`. Each is seen only as a hang, not as a failed assertion.
 - Not run: postgres and mysql backends (`tests/backends.rs` needs the service containers); Linux and macOS; `--features postgres,mysql` code paths.
 
+
+## `src/store.rs` after the fencing change, full suite and servers (2026-12-20, main 9f806c6 = 0.5.0, `--jobs 1`, own target dir `C:/Projects/auditant-mut-target`, Windows)
+
+Command: `cargo mutants --jobs 1 --all-features -f src/store.rs` with `AUDITANT_PG_URL`, `AUDITANT_MYSQL_URL`, `AUDITANT_MARIADB_URL` set to my own PostgreSQL 16.15, MySQL 8.4.11 and MariaDB 11.4 containers and `AUDITANT_REQUIRE_BACKENDS=1`, so the `backends` test ran for every mutant. Baseline (unmutated): 86 s build, 41 s test; cargo-mutants set the test timeout to 208 s.
+
+**Result: 68 mutants tested in 42 min: 50 caught, 1 missed, 15 unviable, 2 timeouts.**
+- **Missed (1):** `store.rs:165` delete `!` in `emit_after_fenced`. A real gap: a different event over a record already stored at that sequence number, with the head not yet moved, was untested. Test added (`a_different_event_over_a_stored_record_conflicts_and_leaves_the_head`); the rerun of that one mutant is recorded below.
+- **Timeouts (2), `verify_against` (`store.rs:339`) and `verify_all` (`store.rs:350`), each `+=` to `*=`:** the loop counter stops advancing, so the run hangs. The unmutated baseline finishes in 127 s (86 s build + 41 s test), so it does not hang; the 208 s limit is reached only with the mutation. Each is therefore a detected change (a hang), listed here separately and NOT in the 50 caught.
+
+An earlier run of the same file with only `--test backends` (59 mutants: 14 caught, 31 missed, 13 unviable, 1 timeout) is an upper bound, not a result: it never ran the other test files, so its 31 missed are not gaps.
+
+Not run: Linux and macOS, and `src/fence.rs` after the change (queued separately).

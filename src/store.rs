@@ -607,6 +607,23 @@ mod fenced_tests {
         ));
     }
 
+    /// A different event for a sequence number whose record is already stored, with the head not yet
+    /// moved to it, is another writer's append: it conflicts and the head stays where it is.
+    #[test]
+    fn a_different_event_over_a_stored_record_conflicts_and_leaves_the_head() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let r0 = t.emit(ev(0)).unwrap();
+        let head = t.head().unwrap().unwrap();
+        let other = next_record(Some(&r0), ev(1)).unwrap();
+        t.kv.put_if_absent(&t.rec_key(1), serde_json::to_vec(&other).unwrap(), None)
+            .unwrap();
+        let e = t.emit_after(Some(head.clone()), ev(9)).unwrap_err();
+        assert!(matches!(e, Error::Conflict { seq: 1 }), "{e:?}");
+        assert_eq!(t.head().unwrap().unwrap(), head);
+        assert_eq!(t.record(1).unwrap().unwrap(), other);
+    }
+
     /// The same retry when the first attempt stored its record and never moved the head.
     #[test]
     fn an_identical_retry_after_an_unmoved_head_moves_it() {

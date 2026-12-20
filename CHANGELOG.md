@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-20 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
 
 - `emit_after` with the same event after the same head again returns the record already stored (one append); a different event for that sequence number still conflicts.
 - **Breaking (struct literal):** `Head` has a new public field `epoch`. A head stored by an earlier version reads as epoch 0 and its bytes are unchanged; code that builds a `Head` with a struct literal must add `epoch: 0`.

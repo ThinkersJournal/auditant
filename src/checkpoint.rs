@@ -117,3 +117,26 @@ impl Checkpoint {
         }
     }
 }
+
+#[cfg(test)]
+mod hex_tests {
+    use super::{hex, unhex};
+    use proptest::prelude::*;
+
+    proptest! {
+        /// `unhex` undoes `hex` for any bytes.
+        #[test]
+        fn unhex_undoes_hex(b in proptest::collection::vec(any::<u8>(), 0..64)) {
+            prop_assert_eq!(unhex(&hex(&b)), Some(b));
+        }
+
+        /// Any text is either refused or decodes to bytes that `hex` writes back, upper case aside;
+        /// it never panics (non-ASCII text and odd lengths included).
+        #[test]
+        fn unhex_never_panics_and_agrees_with_hex(s in "\\PC{0,40}") {
+            if let Some(b) = unhex(&s) {
+                prop_assert_eq!(hex(&b), s.to_ascii_lowercase());
+            }
+        }
+    }
+}

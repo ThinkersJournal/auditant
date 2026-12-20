@@ -10,6 +10,7 @@
 
 use crate::chain::{Error, Event, Record, check_hash, next_record, verify};
 use crate::checkpoint::{Checkpoint, CheckpointSigner};
+use crate::fence;
 use persistant::blocking::registry::{self, KvHandle};
 use persistant::capability::{CapabilityId, choose::Durability, provider::ProviderNeeds};
 use persistant::registry::Endpoint;
@@ -21,6 +22,14 @@ use std::path::Path;
 pub struct Head {
     pub seq: u64,
     pub hash: String,
+    /// The highest fencing token that has written this head (0: none). A head stored before this
+    /// field existed reads as 0, and a 0 is not written, so those bytes are unchanged.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub epoch: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 fn store_err(e: impl std::fmt::Display) -> Error {
@@ -111,8 +120,32 @@ impl SqliteTrail {
 
     /// Append an event believing the head is `head`. Fails with [`Error::Conflict`] if another
     /// writer got there first: this is the single-writer guard (record `put_if_absent`, then the
-    /// head compare-and-swap).
+    /// head compare-and-swap). Appending the same event after the same head again is the same
+    /// append: it returns the stored record. A different event for that sequence number conflicts.
     pub fn emit_after(&self, head: Option<Head>, ev: Event) -> Result<Record, Error> {
+        self.emit_after_fenced(head, ev, 0)
+    }
+
+    /// Append an event under a fencing token (a PersistAnt `Lease::token`, strictly greater for each
+    /// later holder). A token below the head's epoch is refused with [`Error::Conflict`] and
+    /// nothing is written; otherwise the head's epoch becomes `token`. Token 0 is what
+    /// [`emit`](Self::emit) uses, so it is refused once any fenced writer has written.
+    pub fn emit_fenced(&self, ev: Event, token: u64) -> Result<Record, Error> {
+        let head = self.head()?;
+        self.emit_after_fenced(head, ev, token)
+    }
+
+    /// [`emit_after`](Self::emit_after) under a fencing token; see [`emit_fenced`](Self::emit_fenced).
+    pub fn emit_after_fenced(
+        &self,
+        head: Option<Head>,
+        ev: Event,
+        token: u64,
+    ) -> Result<Record, Error> {
+        let epoch = head.as_ref().map_or(0, |h| h.epoch);
+        let next_seq = head.as_ref().map_or(0, |h| h.seq + 1);
+        // Refuse before writing the record, so a stale holder leaves nothing behind to adopt.
+        fence::admit(epoch, token).map_err(|_| Error::Conflict { seq: next_seq })?;
         let prev_rec =
             match &head {
                 Some(h) => Some(self.record(h.seq)?.ok_or_else(|| {
@@ -122,11 +155,14 @@ impl SqliteTrail {
             };
         let r = next_record(prev_rec.as_ref(), ev)?;
         let bytes = serde_json::to_vec(&r).map_err(store_err)?;
-        if !self
+        let stored_now = self
             .kv
             .put_if_absent(&self.rec_key(r.seq), bytes, None)
-            .map_err(store_err)?
-        {
+            .map_err(store_err)?;
+        // A record already stored at this sequence number is a conflict unless it is exactly `r`:
+        // the same event after the same head is the same append, so a retry goes on to the head
+        // step (which settles it if the head has already moved).
+        if !stored_now && self.record(r.seq)?.as_ref() != Some(&r) {
             return Err(Error::Conflict { seq: r.seq });
         }
         let moved = self.advance_head(
@@ -134,6 +170,7 @@ impl SqliteTrail {
             &Head {
                 seq: r.seq,
                 hash: r.hash.clone(),
+                epoch: token,
             },
         );
         self.settle(moved, &r)?;
@@ -157,6 +194,10 @@ impl SqliteTrail {
 
     /// The ONE place the head moves (ROADMAP row 11 swaps its body for PersistAnt's typed helper).
     fn advance_head(&self, expected: Option<&Head>, new: &Head) -> Result<(), Error> {
+        // The epoch is inside the bytes the compare-and-swap compares, so a stale token is refused
+        // even when it raced past the check in `emit_after_fenced`.
+        fence::admit(expected.map_or(0, |h| h.epoch), new.epoch)
+            .map_err(|_| Error::Conflict { seq: new.seq })?;
         let new_bytes = serde_json::to_vec(new).map_err(store_err)?;
         let ok = match expected {
             None => self
@@ -207,6 +248,7 @@ impl SqliteTrail {
             &Head {
                 seq: orphan.seq,
                 hash: orphan.hash.clone(),
+                epoch: head.as_ref().map_or(0, |h| h.epoch),
             },
         );
         self.settle(moved, &orphan)
@@ -394,5 +436,204 @@ mod landed_tests {
             t.settle(Err(Error::Corrupt("x".into())), &r0),
             Err(Error::Corrupt(_))
         ));
+    }
+}
+
+#[cfg(test)]
+mod fenced_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ev(n: u64) -> Event {
+        Event {
+            time: "2026-12-19T00:00:00Z".into(),
+            schema: "t/1".into(),
+            key_id: None,
+            body: json!({"n": n}),
+        }
+    }
+
+    fn open(dir: &tempfile::TempDir) -> SqliteTrail {
+        SqliteTrail::open(&dir.path().join("t.db")).unwrap()
+    }
+
+    fn raw_head(t: &SqliteTrail) -> String {
+        String::from_utf8(t.kv.get(&t.head_key()).unwrap().unwrap()).unwrap()
+    }
+
+    /// Known-bad control: a head that always writes `epoch` is NOT the bytes an earlier version
+    /// stored, so the head compare-and-swap (which compares bytes) would fail on every existing trail.
+    #[test]
+    fn a_plain_epoch_field_would_change_the_stored_bytes_and_ours_does_not() {
+        #[derive(Serialize)]
+        struct PlainEpoch {
+            seq: u64,
+            hash: String,
+            epoch: u64,
+        }
+        let before = r#"{"seq":3,"hash":"ab"}"#;
+        let bad = serde_json::to_string(&PlainEpoch {
+            seq: 3,
+            hash: "ab".into(),
+            epoch: 0,
+        })
+        .unwrap();
+        assert_ne!(bad, before);
+        let ours = serde_json::to_string(&Head {
+            seq: 3,
+            hash: "ab".into(),
+            epoch: 0,
+        })
+        .unwrap();
+        assert_eq!(ours, before);
+        let read: Head = serde_json::from_str(before).unwrap();
+        assert_eq!(read.epoch, 0);
+    }
+
+    /// Migration: a head written without an epoch (as before this field) reads as epoch 0, and an
+    /// append on that trail still succeeds, so existing trails keep working.
+    #[test]
+    fn a_head_stored_without_an_epoch_reads_as_zero_and_takes_appends() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        t.emit(ev(0)).unwrap();
+        let r1 = t.emit(ev(1)).unwrap();
+        // With epoch 0 the stored head is exactly the bytes of the earlier format.
+        let old = format!(r#"{{"seq":1,"hash":"{}"}}"#, r1.hash);
+        assert_eq!(raw_head(&t), old);
+        let h = t.head().unwrap().unwrap();
+        assert_eq!((h.seq, h.epoch), (1, 0));
+        let r2 = t.emit(ev(2)).unwrap();
+        assert_eq!(r2.seq, 2);
+        assert!(t.verify_all().unwrap().is_some());
+    }
+
+    #[test]
+    fn a_later_token_fences_out_an_earlier_holder_and_the_refusal_writes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = open(&dir);
+        let b = open(&dir);
+        a.emit_fenced(ev(0), 1).unwrap();
+        b.emit_fenced(ev(1), 2).unwrap();
+        assert_eq!(a.head().unwrap().unwrap().epoch, 2);
+        // a wakes up: its head read is current, its token is not
+        let before = a.head().unwrap().unwrap();
+        let e = a.emit_fenced(ev(2), 1).unwrap_err();
+        assert!(matches!(e, Error::Conflict { seq: 2 }), "{e:?}");
+        assert_eq!(a.head().unwrap().unwrap(), before);
+        assert!(a.record(2).unwrap().is_none(), "no orphan left behind");
+        // the current holder keeps writing under its token
+        assert_eq!(b.emit_fenced(ev(2), 2).unwrap().seq, 2);
+        // a higher token takes over
+        assert_eq!(a.emit_fenced(ev(3), 3).unwrap().seq, 3);
+        assert_eq!(a.head().unwrap().unwrap().epoch, 3);
+        assert!(a.verify_all().unwrap().is_some());
+    }
+
+    /// Known-bad control for the test above: without a token (token 0 on an unfenced trail) the same
+    /// sequence of appends is admitted, so the refusal above comes from the epoch.
+    #[test]
+    fn control_an_unfenced_trail_admits_every_writer() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = open(&dir);
+        let b = open(&dir);
+        a.emit(ev(0)).unwrap();
+        b.emit(ev(1)).unwrap();
+        assert_eq!(a.emit(ev(2)).unwrap().seq, 2);
+        assert_eq!(a.head().unwrap().unwrap().epoch, 0);
+    }
+
+    #[test]
+    fn an_unfenced_append_is_refused_once_a_fenced_writer_has_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        t.emit_fenced(ev(0), 5).unwrap();
+        assert!(matches!(t.emit(ev(1)), Err(Error::Conflict { seq: 1 })));
+        assert_eq!(t.head().unwrap().unwrap().seq, 0);
+    }
+
+    /// A writer from before this change re-serializes the head without `epoch`; against a head that
+    /// has one, those bytes differ, so its compare-and-swap loses and nothing moves.
+    #[test]
+    fn a_writer_that_drops_the_epoch_loses_the_head_swap() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let r0 = t.emit_fenced(ev(0), 4).unwrap();
+        let stored = t.head().unwrap().unwrap();
+        assert_eq!(stored.epoch, 4);
+        let as_old_writer = Head {
+            seq: stored.seq,
+            hash: stored.hash.clone(),
+            epoch: 0,
+        };
+        let next = next_record(Some(&r0), ev(1)).unwrap();
+        let moved = t.advance_head(
+            Some(&as_old_writer),
+            &Head {
+                seq: next.seq,
+                hash: next.hash,
+                epoch: 0,
+            },
+        );
+        assert!(matches!(moved, Err(Error::Conflict { .. })), "{moved:?}");
+        assert_eq!(t.head().unwrap().unwrap(), stored);
+    }
+
+    /// Retry semantics: appending the same event after the same head twice is one append. The second
+    /// call finds its own record already stored (and the head moved) and returns it; a different
+    /// event for that sequence number is still a conflict.
+    #[test]
+    fn an_identical_retry_of_a_stored_append_returns_the_same_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let head = t.emit(ev(0)).map(|r| Head {
+            seq: r.seq,
+            hash: r.hash,
+            epoch: 0,
+        });
+        let head = head.unwrap();
+        let first = t.emit_after(Some(head.clone()), ev(1)).unwrap();
+        let again = t.emit_after(Some(head.clone()), ev(1)).unwrap();
+        assert_eq!(first, again);
+        assert_eq!(t.head().unwrap().unwrap().seq, 1);
+        assert_eq!(
+            t.verify_all().unwrap().as_deref(),
+            Some(first.hash.as_str())
+        );
+        // a different event after the same head is another writer's append: still a conflict
+        assert!(matches!(
+            t.emit_after(Some(head), ev(9)),
+            Err(Error::Conflict { seq: 1 })
+        ));
+    }
+
+    /// The same retry when the first attempt stored its record and never moved the head.
+    #[test]
+    fn an_identical_retry_after_an_unmoved_head_moves_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let r0 = t.emit(ev(0)).unwrap();
+        let head = t.head().unwrap().unwrap();
+        let orphan = next_record(Some(&r0), ev(1)).unwrap();
+        t.kv.put_if_absent(&t.rec_key(1), serde_json::to_vec(&orphan).unwrap(), None)
+            .unwrap();
+        let again = t.emit_after(Some(head), ev(1)).unwrap();
+        assert_eq!(again, orphan);
+        assert_eq!(t.head().unwrap().unwrap().seq, 1);
+    }
+
+    /// `recover` adopts an orphan under the epoch already stored, so it neither lowers it nor is refused.
+    #[test]
+    fn recover_keeps_the_stored_epoch() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let r0 = t.emit_fenced(ev(0), 7).unwrap();
+        // an orphan: the record is stored, the head never moved
+        let orphan = next_record(Some(&r0), ev(1)).unwrap();
+        t.kv.put_if_absent(&t.rec_key(1), serde_json::to_vec(&orphan).unwrap(), None)
+            .unwrap();
+        t.recover().unwrap();
+        let h = t.head().unwrap().unwrap();
+        assert_eq!((h.seq, h.epoch), (1, 7));
     }
 }

@@ -23,8 +23,6 @@ mod chain;
 mod checkpoint;
 mod dynamic;
 mod export;
-#[cfg(any(test, feature = "__plain"))]
-#[cfg_attr(not(test), allow(dead_code))]
 mod fence;
 #[cfg(any(test, feature = "__plain"))]
 #[cfg_attr(not(test), allow(dead_code))]

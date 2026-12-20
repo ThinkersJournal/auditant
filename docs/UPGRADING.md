@@ -1,6 +1,6 @@
 # Upgrading
 
-## 0.4.x to the next minor
+## 0.4.x to 0.5.0
 
 - Retry: `emit_after` with the same event after the same head returns the stored record instead of `Conflict`. Two writers that submit byte-identical events after the same head are therefore indistinguishable and produce one record.
 - `Head` has a new public field `epoch`. Add `epoch: 0` wherever you build a `Head` with a struct literal. Heads already stored read as epoch 0 and are written back with the same bytes, so existing trails open, verify and take appends unchanged.

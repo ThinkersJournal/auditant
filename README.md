@@ -120,7 +120,7 @@ Three limits, stated up front:
   the like as strings (this includes a kept `u64`/`i64` field in a typed event). A non-integer number is a double: two decimal
   spellings that read as the same double hash the same, so store exact decimals (money, for one) as strings too.
   Version 0.1.5, now yanked, accepted larger integers and could not detect some edits to them.
-- **A plain-file trail is not built (open when a consumer asks).** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
+- **A plain-file trail is not built (blocked on PersistAnt compare-and-swap for blob storage).** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
   object-store storage refuses it. The first backend is SQL-backed storage (SQLite) through PersistAnt.
 - **No FIPS claim.** The chain hash is BLAKE3, which is not a NIST/FIPS algorithm (and no third-party audit of the crate was found).
 

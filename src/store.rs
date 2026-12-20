@@ -120,7 +120,8 @@ impl SqliteTrail {
 
     /// Append an event believing the head is `head`. Fails with [`Error::Conflict`] if another
     /// writer got there first: this is the single-writer guard (record `put_if_absent`, then the
-    /// head compare-and-swap).
+    /// head compare-and-swap). Appending the same event after the same head again is the same
+    /// append: it returns the stored record. A different event for that sequence number conflicts.
     pub fn emit_after(&self, head: Option<Head>, ev: Event) -> Result<Record, Error> {
         self.emit_after_fenced(head, ev, 0)
     }
@@ -154,11 +155,14 @@ impl SqliteTrail {
             };
         let r = next_record(prev_rec.as_ref(), ev)?;
         let bytes = serde_json::to_vec(&r).map_err(store_err)?;
-        if !self
+        let stored_now = self
             .kv
             .put_if_absent(&self.rec_key(r.seq), bytes, None)
-            .map_err(store_err)?
-        {
+            .map_err(store_err)?;
+        // A record already stored at this sequence number is a conflict unless it is exactly `r`:
+        // the same event after the same head is the same append, so a retry goes on to the head
+        // step (which settles it if the head has already moved).
+        if !stored_now && self.record(r.seq)?.as_ref() != Some(&r) {
             return Err(Error::Conflict { seq: r.seq });
         }
         let moved = self.advance_head(
@@ -573,6 +577,49 @@ mod fenced_tests {
         );
         assert!(matches!(moved, Err(Error::Conflict { .. })), "{moved:?}");
         assert_eq!(t.head().unwrap().unwrap(), stored);
+    }
+
+    /// Retry semantics: appending the same event after the same head twice is one append. The second
+    /// call finds its own record already stored (and the head moved) and returns it; a different
+    /// event for that sequence number is still a conflict.
+    #[test]
+    fn an_identical_retry_of_a_stored_append_returns_the_same_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let head = t.emit(ev(0)).map(|r| Head {
+            seq: r.seq,
+            hash: r.hash,
+            epoch: 0,
+        });
+        let head = head.unwrap();
+        let first = t.emit_after(Some(head.clone()), ev(1)).unwrap();
+        let again = t.emit_after(Some(head.clone()), ev(1)).unwrap();
+        assert_eq!(first, again);
+        assert_eq!(t.head().unwrap().unwrap().seq, 1);
+        assert_eq!(
+            t.verify_all().unwrap().as_deref(),
+            Some(first.hash.as_str())
+        );
+        // a different event after the same head is another writer's append: still a conflict
+        assert!(matches!(
+            t.emit_after(Some(head), ev(9)),
+            Err(Error::Conflict { seq: 1 })
+        ));
+    }
+
+    /// The same retry when the first attempt stored its record and never moved the head.
+    #[test]
+    fn an_identical_retry_after_an_unmoved_head_moves_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = open(&dir);
+        let r0 = t.emit(ev(0)).unwrap();
+        let head = t.head().unwrap().unwrap();
+        let orphan = next_record(Some(&r0), ev(1)).unwrap();
+        t.kv.put_if_absent(&t.rec_key(1), serde_json::to_vec(&orphan).unwrap(), None)
+            .unwrap();
+        let again = t.emit_after(Some(head), ev(1)).unwrap();
+        assert_eq!(again, orphan);
+        assert_eq!(t.head().unwrap().unwrap().seq, 1);
     }
 
     /// `recover` adopts an orphan under the epoch already stored, so it neither lowers it nor is refused.

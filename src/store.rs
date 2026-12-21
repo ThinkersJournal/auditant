@@ -32,6 +32,13 @@ fn is_zero(n: &u64) -> bool {
     *n == 0
 }
 
+/// A refused fencing token as the public error.
+fn stale(r: fence::Refused, seq: u64) -> Error {
+    match r {
+        fence::Refused::StaleToken { token, epoch } => Error::StaleToken { seq, token, epoch },
+    }
+}
+
 fn store_err(e: impl std::fmt::Display) -> Error {
     Error::Store(e.to_string())
 }
@@ -127,7 +134,7 @@ impl SqliteTrail {
     }
 
     /// Append an event under a fencing token (a PersistAnt `Lease::token`, strictly greater for each
-    /// later holder). A token below the head's epoch is refused with [`Error::Conflict`] and
+    /// later holder). A token below the head's epoch is refused with [`Error::StaleToken`] and
     /// nothing is written; otherwise the head's epoch becomes `token`. Token 0 is what
     /// [`emit`](Self::emit) uses, so it is refused once any fenced writer has written.
     pub fn emit_fenced(&self, ev: Event, token: u64) -> Result<Record, Error> {
@@ -145,7 +152,7 @@ impl SqliteTrail {
         let epoch = head.as_ref().map_or(0, |h| h.epoch);
         let next_seq = head.as_ref().map_or(0, |h| h.seq + 1);
         // Refuse before writing the record, so a stale holder leaves nothing behind to adopt.
-        fence::admit(epoch, token).map_err(|_| Error::Conflict { seq: next_seq })?;
+        fence::admit(epoch, token).map_err(|r| stale(r, next_seq))?;
         let prev_rec =
             match &head {
                 Some(h) => Some(self.record(h.seq)?.ok_or_else(|| {
@@ -196,8 +203,7 @@ impl SqliteTrail {
     fn advance_head(&self, expected: Option<&Head>, new: &Head) -> Result<(), Error> {
         // The epoch is inside the bytes the compare-and-swap compares, so a stale token is refused
         // even when it raced past the check in `emit_after_fenced`.
-        fence::admit(expected.map_or(0, |h| h.epoch), new.epoch)
-            .map_err(|_| Error::Conflict { seq: new.seq })?;
+        fence::admit(expected.map_or(0, |h| h.epoch), new.epoch).map_err(|r| stale(r, new.seq))?;
         let new_bytes = serde_json::to_vec(new).map_err(store_err)?;
         let ok = match expected {
             None => self
@@ -318,6 +324,37 @@ impl SqliteTrail {
             ));
         }
         let r = self.emit(ev)?;
+        self.checkpoint_after(r, every, time, signer)
+    }
+
+    /// [`emit_checkpointed`](Self::emit_checkpointed) for a writer that holds a fencing token: the
+    /// append is [`emit_fenced`](Self::emit_fenced), so a token below the trail's epoch is refused
+    /// with [`Error::StaleToken`] and nothing is appended or signed.
+    pub fn emit_checkpointed_fenced(
+        &self,
+        ev: Event,
+        every: u64,
+        time: &str,
+        signer: &impl CheckpointSigner,
+        token: u64,
+    ) -> Result<(Record, Option<Checkpoint>), Error> {
+        if every == 0 {
+            return Err(Error::Store(
+                "checkpoint interval must be at least 1".into(),
+            ));
+        }
+        let r = self.emit_fenced(ev, token)?;
+        self.checkpoint_after(r, every, time, signer)
+    }
+
+    /// Sign and store a checkpoint over `r` when its `seq + 1` is a multiple of `every`.
+    fn checkpoint_after(
+        &self,
+        r: Record,
+        every: u64,
+        time: &str,
+        signer: &impl CheckpointSigner,
+    ) -> Result<(Record, Option<Checkpoint>), Error> {
         if (r.seq + 1) % every != 0 {
             return Ok((r, None));
         }
@@ -519,7 +556,17 @@ mod fenced_tests {
         // a wakes up: its head read is current, its token is not
         let before = a.head().unwrap().unwrap();
         let e = a.emit_fenced(ev(2), 1).unwrap_err();
-        assert!(matches!(e, Error::Conflict { seq: 2 }), "{e:?}");
+        assert!(
+            matches!(
+                e,
+                Error::StaleToken {
+                    seq: 2,
+                    token: 1,
+                    epoch: 2
+                }
+            ),
+            "{e:?}"
+        );
         assert_eq!(a.head().unwrap().unwrap(), before);
         assert!(a.record(2).unwrap().is_none(), "no orphan left behind");
         // the current holder keeps writing under its token
@@ -548,7 +595,14 @@ mod fenced_tests {
         let dir = tempfile::tempdir().unwrap();
         let t = open(&dir);
         t.emit_fenced(ev(0), 5).unwrap();
-        assert!(matches!(t.emit(ev(1)), Err(Error::Conflict { seq: 1 })));
+        assert!(matches!(
+            t.emit(ev(1)),
+            Err(Error::StaleToken {
+                seq: 1,
+                token: 0,
+                epoch: 5
+            })
+        ));
         assert_eq!(t.head().unwrap().unwrap().seq, 0);
     }
 

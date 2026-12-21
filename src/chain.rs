@@ -39,6 +39,7 @@ pub struct Event {
 
 /// Why a verification or an append failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Error {
     /// A record's stored hash is not the hash of its contents (it was edited).
     HashMismatch { seq: u64 },
@@ -65,6 +66,10 @@ pub enum Error {
     Canonical(String),
     /// Another writer appended first (the single-writer guard refused this append).
     Conflict { seq: u64 },
+    /// A fencing token below the trail's stored epoch: the writer lost its lease. Nothing was
+    /// written. `seq` is the sequence number the append wanted, `token` the one presented and
+    /// `epoch` the highest the trail has accepted.
+    StaleToken { seq: u64, token: u64, epoch: u64 },
     /// Stored data is not what the trail wrote.
     Corrupt(String),
     /// The backing store failed.
@@ -100,6 +105,10 @@ impl std::fmt::Display for Error {
             ),
             Error::Canonical(e) => write!(f, "canonicalisation failed: {e}"),
             Error::Conflict { seq } => write!(f, "append of record {seq} lost to another writer"),
+            Error::StaleToken { seq, token, epoch } => write!(
+                f,
+                "append of record {seq} refused: fencing token {token} is below the trail's epoch {epoch}"
+            ),
             Error::Corrupt(e) => write!(f, "corrupt store: {e}"),
             Error::Store(e) => write!(f, "store error: {e}"),
         }

@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A refused fencing token is reported as its own error, with the presented token and the stored
+//! epoch, apart from a lost race (`Conflict`); and a fenced writer can sign checkpoints.
+use auditant::*;
+use serde_json::json;
+
+fn ev(n: u64) -> Event {
+    Event {
+        time: "2026-12-21T00:00:00Z".into(),
+        schema: "t/1".into(),
+        key_id: None,
+        body: json!({"n": n}),
+    }
+}
+
+fn open(dir: &tempfile::TempDir) -> SqliteTrail {
+    SqliteTrail::open(&dir.path().join("t.db")).unwrap()
+}
+
+#[test]
+fn a_token_below_the_epoch_is_a_stale_token_error_with_both_numbers() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    t.emit_fenced(ev(0), 5).unwrap();
+    let e = t.emit_fenced(ev(1), 3).unwrap_err();
+    assert_eq!(
+        e,
+        Error::StaleToken {
+            seq: 1,
+            token: 3,
+            epoch: 5
+        }
+    );
+    assert_eq!(t.head().unwrap().unwrap().seq, 0, "nothing was written");
+    assert!(e.to_string().contains("token 3") && e.to_string().contains("epoch 5"));
+}
+
+#[test]
+fn an_unfenced_append_on_a_fenced_trail_is_a_stale_token_error_with_token_zero() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    t.emit_fenced(ev(0), 5).unwrap();
+    assert_eq!(
+        t.emit(ev(1)).unwrap_err(),
+        Error::StaleToken {
+            seq: 1,
+            token: 0,
+            epoch: 5
+        }
+    );
+}
+
+#[test]
+fn a_lost_race_with_a_current_token_is_still_a_conflict() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (open(&dir), open(&dir));
+    let r0 = a.emit_fenced(ev(0), 5).unwrap();
+    let head = Head {
+        seq: r0.seq,
+        hash: r0.hash,
+        epoch: 5,
+    };
+    a.emit_after_fenced(Some(head.clone()), ev(1), 5).unwrap();
+    let e = b.emit_after_fenced(Some(head), ev(2), 5).unwrap_err();
+    assert!(matches!(e, Error::Conflict { seq: 1 }), "{e:?}");
+}
+
+#[test]
+fn a_fenced_writer_signs_a_checkpoint_at_the_interval_and_a_stale_one_signs_none() {
+    use ed25519_dalek::SigningKey;
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    let key = SigningKey::from_bytes(&[7u8; 32]);
+    let time = "2026-12-21T00:00:10Z";
+    let (r0, cp0) = t.emit_checkpointed_fenced(ev(0), 2, time, &key, 4).unwrap();
+    assert_eq!((r0.seq, cp0.is_none()), (0, true));
+    let (r1, cp1) = t.emit_checkpointed_fenced(ev(1), 2, time, &key, 4).unwrap();
+    let cp1 = cp1.expect("a checkpoint at seq 1");
+    assert_eq!(r1.seq, 1);
+    assert_eq!(cp1.seq, 1);
+    // a stale token appends nothing and signs nothing
+    let e = t
+        .emit_checkpointed_fenced(ev(2), 2, time, &key, 3)
+        .unwrap_err();
+    assert_eq!(
+        e,
+        Error::StaleToken {
+            seq: 2,
+            token: 3,
+            epoch: 4
+        }
+    );
+    assert_eq!(t.head().unwrap().unwrap().seq, 1);
+    // an interval of 0 is refused, as for emit_checkpointed
+    assert!(matches!(
+        t.emit_checkpointed_fenced(ev(2), 0, time, &key, 4),
+        Err(Error::Store(_))
+    ));
+}

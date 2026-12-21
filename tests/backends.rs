@@ -94,11 +94,22 @@ fn run(id: &str, env: &str) {
     // a lower token (a holder that lost the lease) is refused and writes nothing
     assert_eq!(
         g.emit_fenced(ev(21), 2),
-        Err(Error::Conflict { seq: r0.seq + 1 })
+        Err(Error::StaleToken {
+            seq: r0.seq + 1,
+            token: 2,
+            epoch: 3
+        })
     );
     assert_eq!(f.head().unwrap().unwrap().seq, r0.seq);
     // an unfenced append (token 0) is refused once a fenced writer has written
-    assert_eq!(g.emit(ev(22)), Err(Error::Conflict { seq: r0.seq + 1 }));
+    assert_eq!(
+        g.emit(ev(22)),
+        Err(Error::StaleToken {
+            seq: r0.seq + 1,
+            token: 0,
+            epoch: 3
+        })
+    );
     // the same token, and a higher one, go on
     let r1 = g.emit_fenced(ev(23), 3).unwrap();
     let r2 = f.emit_fenced(ev(24), 4).unwrap();

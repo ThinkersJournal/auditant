@@ -105,7 +105,14 @@ fn child_fence() {
         // Awake after the pause, still holding the old token.
         let again = trail.emit_fenced(ev("a", 1), token);
         match (mode.as_str(), again) {
-            ("fenced", Err(Error::Conflict { seq: 2 })) => println!("FL-A refused"),
+            (
+                "fenced",
+                Err(Error::StaleToken {
+                    seq: 2,
+                    token: t,
+                    epoch,
+                }),
+            ) if t == token && epoch == b_token => println!("FL-A refused"),
             ("control", Ok(r)) if r.seq == 1 => println!("FL-A admitted"),
             (m, other) => panic!("mode {m}: unexpected result for the stale holder: {other:?}"),
         }

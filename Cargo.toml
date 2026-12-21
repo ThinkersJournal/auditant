@@ -13,7 +13,7 @@ exclude = ["HANDOFF.md", ".github/", ".coderipper.toml", ".gitattributes"]
 
 [dependencies]
 blake3 = "1.8.7"
-persistant = { version = "0.30.20", features = ["registry-sqlite"] }
+persistant = { version = "0.30.21", features = ["registry-sqlite"] }
 erased-serde = "0.4.12"
 redactant = { version = "0.1.21", features = ["derive", "serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -31,6 +31,7 @@ __plain = []
 [dev-dependencies]
 tempfile = "3.27.0"
 proptest = "1.12.0"
+tokio = { version = "1.54.2", features = ["rt", "time"] }
 
 [package.metadata.docs.rs]
 all-features = true

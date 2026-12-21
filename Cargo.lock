@@ -58,6 +58,7 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -121,9 +122,9 @@ dependencies = [
 
 [[package]]
 name = "block-buffer"
-version = "0.12.2"
+version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0f73270c90b44a606fe795a9343b4dcdde2ba004e100a2657480afc6c70dfd7"
+checksum = "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88"
 dependencies = [
  "hybrid-array",
 ]
@@ -172,9 +173,9 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "capant"
-version = "0.1.32"
+version = "0.1.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2750579f8cf8a3e3318912589fd1a753ca5150fed364e84bcc83d68e681f9376"
+checksum = "b0f08131180062532c8ccc253b0c66031142a4404d823a84514c221e9bb7519d"
 
 [[package]]
 name = "cc"
@@ -870,9 +871,9 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libredox"
@@ -1078,9 +1079,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "persistant"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0f3d58a855bac62a27835df120f29a12dd99b4cefa55233c37851b61b98b4b7"
+checksum = "9af7de724645c17923e98594868602374c56ade7a210189664fb611bb5a8165e"
 dependencies = [
  "futures-util",
  "opendal",
@@ -1097,18 +1098,18 @@ dependencies = [
 
 [[package]]
 name = "persistant-blob"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b247d75c99adc7fc008c1af1a7c15d2bdccbe20aba781f19d47ebe2b2eaca5b"
+checksum = "5d5365e574e514a64589e33602524c0d9391a69c7d72d15c176d02b463c4736b"
 dependencies = [
  "persistant-core",
 ]
 
 [[package]]
 name = "persistant-core"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b67b216b186bf2774238a830a3384523b8000c74c724d10235e82090445b147c"
+checksum = "fc20e37d3db4705395def26c33391d299699c5f31bab170f135177c446bf221a"
 dependencies = [
  "capant",
  "windows-sys 0.101.0",
@@ -1116,9 +1117,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-kv"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7882ba7b144706f06dfaf52c1b305f5d6b2590915c7e968c143d2009bfa989cf"
+checksum = "f79e7c99765944a6961804fa2d1844faa652728412b58975a7e6762bfe60039e"
 dependencies = [
  "persistant-blob",
  "persistant-core",
@@ -1129,9 +1130,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-opendal"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1c75a0f8efdddab38bc4bc1b69f9ba2f8b0fe171aa5fba0319866d9a818a9b0"
+checksum = "d4e6b0632cad2a0fcd2ae65c80aa83ff8c284f629ecec650ddd878e587e5a7e2"
 dependencies = [
  "futures-util",
  "opendal",
@@ -1142,9 +1143,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-relational"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2314e833943b12123503f63806d368835fe32bcb7e586045759f1f80b638b61b"
+checksum = "ee0ee7f40f79eac46c2044b910351b33ef757ae75425ce6992e128f278b853f4"
 dependencies = [
  "jiff",
  "persistant-core",
@@ -1154,9 +1155,9 @@ dependencies = [
 
 [[package]]
 name = "persistant-sqlx"
-version = "0.30.20"
+version = "0.30.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fdb28380031bd3e9b6c2e9606151b127d53bff7a1a5b6e2d982501cbc5eb1d0f"
+checksum = "a6dca3cccfda0a7d92ed4b1fdb01dd5071363ea93318a5ed0992df11a0d77972"
 dependencies = [
  "bytes",
  "futures-core",
@@ -1570,9 +1571,9 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 dependencies = [
  "serde",
 ]

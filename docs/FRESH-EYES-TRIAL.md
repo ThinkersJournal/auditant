@@ -79,3 +79,14 @@ Limit: one agent, Windows only, SQLite only. Readme text came from the registry,
 
 — lane: auditant
 
+
+# Trial 5 (2026-12-20), from crates.io: auditant 0.5.0
+
+Agent: Sonnet sub-agent (model pinned), a registry dependency `auditant = "0.5.0"` (Cargo.lock: `source = "registry+https://github.com/rust-lang/crates.io-index"`), README read from the unpacked registry crate. Windows.
+
+- **PASS: all four README snippets and all five examples** compiled first time and ran (agent's report). I read the trial project's build log (0 `error` lines, `Finished`), the lock source line, and that five example executables exist; I did not re-run them.
+- Gaps named (reading the README): stale "not on docs.rs" and "first release" lines; the dependency crates scattered through the prose, no `redactant` version; `cargo run --example` works only from a checkout or the unpacked source; "records 1 and 3" next to a 0-based loop. Fixed in the README on 2026-12-20 (docs.rs line, one dependency sentence, the examples sentence, "the records with `seq` 1 and 3"). Not changed: the "Known users" lines (they state which published versions are used).
+
+Limit: one agent, Windows only, SQLite only; the first build waited about 6,900 s for a build slot because of a wrong flag, which is a process cost, not a README finding.
+
+— lane: auditant

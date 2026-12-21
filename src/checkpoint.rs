@@ -56,7 +56,8 @@ fn hex(b: &[u8]) -> String {
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+    // Hex digits only: `from_str_radix` alone also takes a leading `+` ("+f" is one byte).
+    if !s.len().is_multiple_of(2) || !s.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())
@@ -114,6 +115,46 @@ impl Checkpoint {
             }),
             Some(r) if r.hash != self.hash => Err(Error::CheckpointMismatch { seq: self.seq }),
             Some(_) => Ok(head),
+        }
+    }
+}
+
+#[cfg(test)]
+mod hex_tests {
+    use super::{hex, unhex};
+    use proptest::prelude::*;
+
+    /// The decoder takes hex digits (either case) and nothing else.
+    #[test]
+    fn unhex_takes_hex_digits_only() {
+        assert_eq!(unhex("0f"), Some(vec![0x0f]));
+        assert_eq!(unhex("0F"), Some(vec![0x0f]));
+        assert_eq!(unhex("aBcD"), Some(vec![0xab, 0xcd]));
+        assert_eq!(unhex(""), Some(vec![]));
+        assert_eq!(unhex("abc"), None, "odd length");
+        assert_eq!(unhex("-"), None);
+        assert_eq!(unhex("-f"), None);
+        assert_eq!(unhex("0x"), None);
+        assert_eq!(unhex("0x1f"), None);
+        assert_eq!(unhex("+f"), None);
+        assert_eq!(unhex("0f+f"), None);
+        assert_eq!(unhex("\u{e9}\u{e9}"), None, "non-ASCII");
+    }
+
+    proptest! {
+        /// `unhex` undoes `hex` for any bytes.
+        #[test]
+        fn unhex_undoes_hex(b in proptest::collection::vec(any::<u8>(), 0..64)) {
+            prop_assert_eq!(unhex(&hex(&b)), Some(b));
+        }
+
+        /// Any text is either refused or decodes to bytes that `hex` writes back, upper case aside;
+        /// it never panics (non-ASCII text and odd lengths included).
+        #[test]
+        fn unhex_never_panics_and_agrees_with_hex(s in "\\PC{0,40}") {
+            if let Some(b) = unhex(&s) {
+                prop_assert_eq!(hex(&b), s.to_ascii_lowercase());
+            }
         }
     }
 }

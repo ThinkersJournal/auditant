@@ -1,10 +1,9 @@
 # auditant
 
-Structured events and an append-only, tamper-evident (hash-chained) audit trail. This is the first release, published on crates.io as a
-pre-1.0 crate: a one-hash chain over RFC 8785 canonical JSON (BLAKE3), an in-memory trail, a SQLite-backed trail through PersistAnt, signed
+Structured events and an append-only, tamper-evident (hash-chained) audit trail. A pre-1.0 crate on crates.io: a one-hash chain over RFC 8785 canonical JSON (BLAKE3), an in-memory trail, a SQLite-backed trail through PersistAnt, signed
 checkpoints, and segments with export. `time` must be UTC RFC 3339 (`...Z`). The plan is `docs/DESIGN.md`; the work list is `ROADMAP.md`.
 
-API docs for 0.4.8 are not on docs.rs yet (a nightly compiler regression breaks a dependency's doc build); this README and the source docs are the reference. The snippets below are bare statements: put them in a `fn main` (or a test) of a crate that depends on `auditant`, `serde_json`, and, where used, `redactant` and `tempfile`.
+API docs are on docs.rs. The snippets below are bare statements: put them in a `fn main` (or a test) of a crate whose `Cargo.toml` has `auditant`, `serde_json`, and, where used, `redactant` (with its `derive` feature, `cargo add redactant --features derive`) and `tempfile`.
 
 **Recommended path: `typed_event`.** It builds the record body from a RedactAnt `#[derive(Redact)]` value, storing each field's disposition
 instead of withheld values (see "Typed events" below). A hand-built `Event` body is an untyped JSON value stored as given, so on that path
@@ -100,7 +99,7 @@ for n in 0..4u64 {
         key_id: None, // no key id recorded
         body: json!({"actor": "u1", "n": n}),
     };
-    // every = 2: a checkpoint when seq + 1 is a multiple of 2 (records 1 and 3); `time` is yours, UTC RFC 3339
+    // every = 2: a checkpoint when seq + 1 is a multiple of 2 (the records with `seq` 1 and 3); `time` is yours, UTC RFC 3339
     let (_record, _checkpoint) = trail.emit_checkpointed(ev, 2, "2026-12-17T01:00:00Z", &key).unwrap();
 }
 let latest = trail.latest_checkpoint().unwrap().unwrap();
@@ -110,7 +109,7 @@ assert!(head_hash.is_some());
 
 ## Examples
 
-Runnable programs in `examples/` (CI runs each one and each asserts its result): `mem_trail` (append, verify, an edit caught), `typed_event`, `dynamic_event`, `segments_jsonl` (export and verify a segment), `sqlite_checkpoints` (SQLite trail with signed checkpoints). Run one with `cargo run --example mem_trail`.
+Runnable programs in `examples/` of the repository or the unpacked crate source (run them from there with `cargo run --example <name>`; CI runs each one and each asserts its result): `mem_trail` (append, verify, an edit caught), `typed_event`, `dynamic_event`, `segments_jsonl` (export and verify a segment), `sqlite_checkpoints` (SQLite trail with signed checkpoints).
 
 ## Limits
 
@@ -121,7 +120,7 @@ Three limits, stated up front:
   the like as strings (this includes a kept `u64`/`i64` field in a typed event). A non-integer number is a double: two decimal
   spellings that read as the same double hash the same, so store exact decimals (money, for one) as strings too.
   Version 0.1.5, now yanked, accepted larger integers and could not detect some edits to them.
-- **A plain-file trail is not built (open when a consumer asks).** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
+- **A plain-file trail is not built (blocked on PersistAnt compare-and-swap for blob storage).** The trail's single-writer guard needs compare-and-swap, and PersistAnt's plain-file and
   object-store storage refuses it. The first backend is SQL-backed storage (SQLite) through PersistAnt.
 - **No FIPS claim.** The chain hash is BLAKE3, which is not a NIST/FIPS algorithm (and no third-party audit of the crate was found).
 

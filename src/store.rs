@@ -355,7 +355,7 @@ impl SqliteTrail {
         time: &str,
         signer: &impl CheckpointSigner,
     ) -> Result<(Record, Option<Checkpoint>), Error> {
-        if (r.seq + 1) % every != 0 {
+        if !(r.seq + 1).is_multiple_of(every) {
             return Ok((r, None));
         }
         let cp = Checkpoint::sign(&r, time, signer)?;

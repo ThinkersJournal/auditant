@@ -80,7 +80,7 @@ Command: `cargo mutants --jobs 1 --all-features -f src/store.rs` with `AUDITANT_
 
 An earlier run of the same file with only `--test backends` (59 mutants: 14 caught, 31 missed, 13 unviable, 1 timeout) is an upper bound, not a result: it never ran the other test files, so its 31 missed are not gaps.
 
-Not run: Linux and macOS, and `src/fence.rs` after the change (queued separately).
+Not run: Linux and macOS. `src/fence.rs` after the change: see its section below (5 of 5 caught).
 
 **Rerun of the one miss (2026-12-20, same command with `-F "delete ! in SqliteTrail::emit_after_fenced"`, baseline 104 s build + 50 s test, timeout 253 s): 1 mutant tested, 1 caught** (`store.rs:165:12`), by the new test. The other 67 mutants were not rerun.
 

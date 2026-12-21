@@ -80,7 +80,9 @@ assert!(!trail.records[0].body.to_string().contains("hunter2"));
 
 `SqliteTrail::open` keeps the trail in a SQLite file; with the `postgres` or `mysql` features `open_backend` opens a server through PersistAnt (PostgreSQL 16.15, MySQL 8.4.11 and MariaDB 11.4, id `mariadb`, are the tested servers). `emit_checkpointed` signs a checkpoint every N records, and `verify_against` checks the whole trail against one under the public key; `cargo run --example sqlite_checkpoints` shows it. A checkpoint kept only beside the trail is within the writer's reach: copy it elsewhere for the tail-truncation guarantee. Upgrade notes are in `docs/UPGRADING.md`.
 
-Known users: secretant-mcp uses auditant 0.3.1 as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
+**More than one writer.** `emit` and `emit_after` return `Conflict` when another writer got there first. If each writer holds a PersistAnt lease, pass its token (`Lease::token`, greater for each later holder) to `emit_fenced` or `emit_after_fenced`: a token below the highest one the trail has seen is refused with `Conflict` and nothing is written. Once a fenced append has been made, `emit` (token 0) is refused too. `tests/fence_lease.rs` shows two processes with a real lease. The same event appended again after the same head returns the record already stored.
+
+Known users: secretant-mcp uses auditant as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
 
 The SQLite path needs no extra feature; the program below also uses `tempfile` (`cargo add tempfile`). It is the whole flow. `every` must be at least 1; 0 is refused.
 

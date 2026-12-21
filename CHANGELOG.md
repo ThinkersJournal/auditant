@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: README section on fenced appends and several writers; mutation record for `src/fence.rs` (5 of 5 caught).
+
 ## 0.6.0 - 2026-12-21 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
 
 - Checkpoints: the hex fields (key, signature) accept hex digits only; a sign such as `+` is refused.

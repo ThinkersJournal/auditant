@@ -90,3 +90,11 @@ Agent: Sonnet sub-agent (model pinned), a registry dependency `auditant = "0.5.0
 Limit: one agent, Windows only, SQLite only; the first build waited about 6,900 s for a build slot because of a wrong flag, which is a process cost, not a README finding.
 
 — lane: auditant
+
+# Trial 6 (2026-12-21), the fenced-token docs on `lane-stale-token`
+
+Two Sonnet sub-agents (model pinned), each given ONLY README.md and docs/UPGRADING.md of a `git archive` of the branch plus a path dependency, no other crate file, tasks: a retry loop that handles `Error::StaleToken { seq, token, epoch }` and a lost race, a correct `emit_checkpointed_fenced` call, and a `match` on `Error`. Windows.
+
+- Read 1 (7dc6b59's parent, 2b28a4e): compiled and ran first time. Gaps named and fixed in the README: where `Error` is imported from, what token to take without a lease, the argument types of `emit_checkpointed_fenced`, and the fenced call being findable from the checkpoint paragraph.
+- Read 2 (7dc6b59): compiled and ran first time (exit 0, all asserts held: stale token refused with the three values, a new token `epoch + 1` appended, two checkpoints signed, a stale checkpointed append refused and signed nothing). Remaining guesses were types the compiler confirmed (`head()` returns `Result<Option<Head>>`, `seq` and `epoch` are `u64`, `Error` has `Display`); none was about behaviour. The `Conflict` arm was not exercised (it needs a second writer).
+- Limit: Windows, SQLite only, one agent per read, plain-number tokens (no PersistAnt lease).

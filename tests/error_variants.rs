@@ -46,11 +46,13 @@ fn a_segment_that_does_not_start_where_it_says_is_a_bad_seq() {
 
 #[test]
 fn an_empty_export_and_an_empty_segment_are_corrupt() {
-    assert!(matches!(Segment::from_jsonl(""), Err(Error::Corrupt(m)) if m.contains("empty export")));
+    assert!(
+        matches!(Segment::from_jsonl(""), Err(Error::Corrupt(m)) if m.contains("empty export"))
+    );
     assert!(matches!(Segment::new(vec![]), Err(Error::Corrupt(m)) if m.contains("at least one")));
     // control: a real segment round-trips
     let seg = Segment::new(trail(2).records).unwrap();
-    assert!(Segment::from_jsonl(&seg.to_jsonl()).is_ok());
+    assert!(Segment::from_jsonl(&seg.to_jsonl().unwrap()).is_ok());
 }
 
 #[test]
@@ -71,5 +73,8 @@ fn a_checkpoint_interval_of_zero_is_a_store_error() {
             &key,
         )
         .unwrap_err();
-    assert!(matches!(&e, Error::Store(m) if m.contains("at least 1")), "{e:?}");
+    assert!(
+        matches!(&e, Error::Store(m) if m.contains("at least 1")),
+        "{e:?}"
+    );
 }

@@ -83,3 +83,7 @@ An earlier run of the same file with only `--test backends` (59 mutants: 14 caug
 Not run: Linux and macOS, and `src/fence.rs` after the change (queued separately).
 
 **Rerun of the one miss (2026-12-20, same command with `-F "delete ! in SqliteTrail::emit_after_fenced"`, baseline 104 s build + 50 s test, timeout 253 s): 1 mutant tested, 1 caught** (`store.rs:165:12`), by the new test. The other 67 mutants were not rerun.
+
+## `src/fence.rs` (2026-12-21, tree of main cc523fc = 0.6.0, `--jobs 1`, own target dir `C:/Projects/auditant-mut-target`, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/fence.rs` (baseline 72 s build + 45 s test, timeout 230 s): **5 mutants tested: 5 caught, 0 missed, 0 unviable, 0 timeouts.** Not run: Linux and macOS, the server backends (this file takes no server).

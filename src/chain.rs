@@ -38,6 +38,22 @@ pub struct Event {
 }
 
 /// Why a verification or an append failed.
+///
+/// `Error` is `#[non_exhaustive]`: a `match` in another crate needs a wildcard arm, so a later
+/// variant is not a breaking change. Without it the match does not compile:
+///
+/// ```compile_fail,E0004
+/// use auditant::Error;
+/// fn f(e: Error) -> u8 {
+///     match e {
+///         Error::HashMismatch { .. } | Error::BrokenLink { .. } | Error::BadSeq { .. }
+///         | Error::UnknownAlg { .. } | Error::BadTime { .. } | Error::SeqTooLarge { .. }
+///         | Error::BadSignature | Error::Truncated { .. } | Error::CheckpointMismatch { .. }
+///         | Error::UnsafeInteger { .. } | Error::Canonical(_) | Error::Conflict { .. }
+///         | Error::StaleToken { .. } | Error::Corrupt(_) | Error::Store(_) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {

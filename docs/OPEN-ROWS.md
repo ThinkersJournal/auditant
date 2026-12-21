@@ -1,12 +1,12 @@
-# Rows that open when a consumer asks (rule 6.31)
+# Open rows 11 and 12: design notes (rule 6.31: demand orders the work, never whether)
 
-Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Nobody has asked for either row, so neither ships public API. Each has a smallest tested slice already in the tree, and exact prerequisites.
+Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Row 11 (the fencing token) is built as of 0.5.0 (see its note below). Row 12's public plain-file trail API is blocked on PersistAnt blob compare-and-swap; a test-only slice is in the tree. Each row lists its exact prerequisites.
 
 ## ROADMAP row 11: the fencing token
 
 **What it buys.** The head already moves by compare-and-swap on the expected head, so two writers cannot both win. A fencing token adds one thing: a writer that lost its lease (paused, partitioned) and still holds a matching expected head is refused. That only matters when a writer holds a lease, which is a multi-process deployment; `SqliteTrail` takes no lease today.
 
-**Prerequisites (all of them):**
+**Prerequisites as written before it was built (no consumer was one of them; built under rule 6.31):**
 1. A consumer that runs more than one writer process against one trail and asks for lease-fenced writes.
 2. A backend with `lock.fencing` (PersistAnt 0.27 and later: SQLite, PostgreSQL, MySQL and MariaDB; refused on a blob store).
 3. A stored-head change: `Head` gains an `epoch` (serde default 0, so an existing trail reads as epoch 0), and `advance_head` takes the writer's token. That alters the stored head format: additive for readers, and it needs a versioned note in UPGRADING.
@@ -39,9 +39,8 @@ Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Nobody has asked 
 **Blocker.** The single-writer guard needs `kv.compare_and_swap`; PersistAnt's plain-file store (`fs`) is a blob store and refuses it. Owner: the persistant lane (blob compare-and-swap). No [ASK] sent, because no consumer has asked.
 
 **Prerequisites:**
-1. A consumer that wants a plain-file (non-SQL) trail. secretant-mcp uses SQLite through persistant and has not asked (pm-ants, 2026-12-17).
-2. A PersistAnt release in which `fs` offers `kv.compare_and_swap` (or a blob CAS that the key-value layer over blobs can use). Then `SqliteTrail::open_backend("fs", ...)` is the first thing to try, with the durability class `fs` declares checked against the `Process` the store asks for.
-3. A decision about crash-orphan recovery on a file store (the orphan record written before the head moves is adopted by `recover`).
+1. A PersistAnt release in which `fs` offers `kv.compare_and_swap` (or a blob CAS that the key-value layer over blobs can use). Then `SqliteTrail::open_backend("fs", ...)` is the first thing to try, with the durability class `fs` declares checked against the `Process` the store asks for.
+2. A decision about crash-orphan recovery on a file store (the orphan record written before the head moves is adopted by `recover`).
 
 **Smallest tested slice, shipped:** `tests/plain_files_blocker.rs`, an unblock detector: it passes while `fs` refuses `kv.compare_and_swap` (with controls: sqlite opens with CAS, `fs` opens with `kv.get` alone) and FAILS the first time a persistant bump lets `fs` offer it, with a message pointing here. So the dependency-bump PR that unblocks the row says so itself.
 

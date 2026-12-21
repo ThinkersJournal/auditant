@@ -82,6 +82,35 @@ fn run(id: &str, env: &str) {
     // another namespace in the same database is a separate, empty trail
     let other = SqliteTrail::open_backend(id, &ep, &fresh_ns(id)).unwrap();
     assert!(other.head().unwrap().is_none());
+
+    // fenced appends on this backend (its own namespace: a fenced trail refuses unfenced appends)
+    let fns = fresh_ns(id);
+    let (f, g) = (
+        SqliteTrail::open_backend(id, &ep, &fns).unwrap(),
+        SqliteTrail::open_backend(id, &ep, &fns).unwrap(),
+    );
+    let r0 = f.emit_fenced(ev(20), 3).unwrap();
+    assert_eq!(g.head().unwrap().unwrap().epoch, 3, "the epoch is stored");
+    // a lower token (a holder that lost the lease) is refused and writes nothing
+    assert_eq!(
+        g.emit_fenced(ev(21), 2),
+        Err(Error::Conflict { seq: r0.seq + 1 })
+    );
+    assert_eq!(f.head().unwrap().unwrap().seq, r0.seq);
+    // an unfenced append (token 0) is refused once a fenced writer has written
+    assert_eq!(g.emit(ev(22)), Err(Error::Conflict { seq: r0.seq + 1 }));
+    // the same token, and a higher one, go on
+    let r1 = g.emit_fenced(ev(23), 3).unwrap();
+    let r2 = f.emit_fenced(ev(24), 4).unwrap();
+    assert_eq!((r1.seq, r2.seq), (r0.seq + 1, r0.seq + 2));
+    assert_eq!(g.head().unwrap().unwrap().epoch, 4);
+    // the same event after the same head is one append
+    let head = f.head().unwrap();
+    let r3 = f.emit_after_fenced(head.clone(), ev(25), 4).unwrap();
+    assert_eq!(g.emit_after_fenced(head, ev(25), 4).unwrap(), r3);
+    assert_eq!(f.head().unwrap().unwrap().seq, r3.seq);
+    assert_eq!(f.verify_all().unwrap(), g.verify_all().unwrap());
+    assert!(f.verify_all().unwrap().is_some());
 }
 
 #[cfg(feature = "postgres")]

@@ -111,3 +111,87 @@ proptest! {
         prop_assert!(verify_segment(&t.records[lo..=hi], lo as u64, "not-a-hash").is_err());
     }
 }
+
+// ---- segments as JSON lines, and the fenced append path (ROADMAP row 22) ----
+
+fn export_of(evs: Vec<Event>) -> (Segment, String) {
+    let seg = Segment::new(trail(evs).records).unwrap();
+    let text = seg.to_jsonl().unwrap();
+    (seg, text)
+}
+
+proptest! {
+    /// An export reads back as the same segment.
+    #[test]
+    fn a_segment_survives_jsonl(evs in proptest::collection::vec(event(), 1..10)) {
+        let (seg, text) = export_of(evs);
+        prop_assert_eq!(Segment::from_jsonl(&text).unwrap(), seg);
+    }
+
+    /// Whatever the text, reading it never panics.
+    #[test]
+    fn from_jsonl_never_panics(text in "\\PC{0,300}") {
+        let _ = Segment::from_jsonl(&text);
+    }
+
+    /// Changing one character of a valid export either is refused or leaves the same segment
+    /// (a change that does not alter the JSON); it never yields a different accepted segment.
+    #[test]
+    fn one_changed_character_never_gives_a_different_segment(
+        evs in proptest::collection::vec(event(), 1..8),
+        at in any::<proptest::sample::Index>(),
+        with in proptest::char::range('!', '~'),
+    ) {
+        let (seg, text) = export_of(evs);
+        let chars: Vec<char> = text.chars().collect();
+        let i = at.index(chars.len());
+        prop_assume!(chars[i] != with);
+        let mut edited = chars.clone();
+        edited[i] = with;
+        let edited: String = edited.into_iter().collect();
+        if let Ok(read) = Segment::from_jsonl(&edited) {
+            prop_assert_eq!(read, seg);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    /// Fenced appends follow a model: a token at or above the stored epoch is accepted and becomes
+    /// the epoch, a lower one is a `Conflict` that writes nothing, and the trail always verifies.
+    #[test]
+    fn fenced_appends_follow_the_epoch_model(
+        ops in proptest::collection::vec((0u64..6, event()), 0..14)
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let t = SqliteTrail::open(&dir.path().join("t.db")).unwrap();
+        let (mut epoch, mut count) = (0u64, 0u64);
+        for (token, ev) in ops {
+            let next = count;
+            match t.emit_fenced(ev, token) {
+                Ok(r) => {
+                    prop_assert!(token >= epoch);
+                    prop_assert_eq!(r.seq, next);
+                    epoch = token;
+                    count += 1;
+                }
+                Err(Error::Conflict { seq }) => {
+                    prop_assert!(token < epoch);
+                    prop_assert_eq!(seq, next);
+                }
+                Err(e) => prop_assert!(false, "unexpected {e:?}"),
+            }
+            match t.head().unwrap() {
+                None => prop_assert_eq!(count, 0),
+                Some(h) => {
+                    prop_assert_eq!(h.seq + 1, count);
+                    prop_assert_eq!(h.epoch, epoch);
+                }
+            }
+        }
+        if count > 0 {
+            prop_assert!(t.verify_all().unwrap().is_some());
+        }
+    }
+}

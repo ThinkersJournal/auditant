@@ -65,7 +65,7 @@ Agent: Sonnet sub-agent (model pinned), given ONLY the README plus a path depend
 - Tasks 1 and 2 (first snippet, typed snippet): worked first time; password absent from the stored body.
 - Task 3 (SQLite trail, signed checkpoint every 2 records, verify): the README named the calls but gave no signatures, so the agent built rustdoc (59 s) and read it; then it worked first compile.
 - Gaps named: no code for storage/checkpoints; `SigningKey`/`VerifyingKey` re-export and `from_bytes(&[u8; 32])` / `.verifying_key()` not mentioned; `every` semantics (checkpoint when seq + 1 is a multiple of N, so N = 2 gives records 1 and 3; 0 refused; `time` is the caller's UTC RFC 3339); `open` takes `&Path`; `emit` on `SqliteTrail` takes `&self`; what `verify_against` returns (head hash); what `key_id: None` means.
-- Action: the README gains a runnable (doctested) SQLite and checkpoint snippet that states each of these. Limit: one agent, Windows only, SQLite only (not postgres, mysql or mariadb).
+- Action: the README gains a runnable (doctested) SQLite and checkpoint snippet that states each of these. Resolved: Trials 4 and 5 (from crates.io 0.4.8 and 0.5.0) passed every snippet; the README is `include_str!`-ed into the crate as doctests, so its snippets compile on every `cargo test --doc`. Limit: one agent, Windows only, SQLite only (not postgres, mysql or mariadb).
 
 # Trial 4 (2026-12-18), from crates.io: auditant 0.4.8
 

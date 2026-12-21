@@ -20,7 +20,9 @@ use std::path::Path;
 /// The chain head: the last record's `seq` and `hash`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Head {
+    /// The last record's `seq`.
     pub seq: u64,
+    /// The last record's `hash`.
     pub hash: String,
     /// The highest fencing token that has written this head (0: none). A head stored before this
     /// field existed reads as 0, and a 0 is not written, so those bytes are unchanged.
@@ -110,6 +112,7 @@ impl SqliteTrail {
         format!("{}rec/{seq:020}", self.ns)
     }
 
+    /// The current head, or `None` for an empty trail.
     pub fn head(&self) -> Result<Option<Head>, Error> {
         match self.kv.get(&self.head_key()).map_err(store_err)? {
             None => Ok(None),

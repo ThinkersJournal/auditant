@@ -19,6 +19,8 @@
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
 
+#![warn(missing_docs)]
+
 mod chain;
 mod checkpoint;
 mod dynamic;

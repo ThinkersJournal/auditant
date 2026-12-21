@@ -82,7 +82,7 @@ assert!(!trail.records[0].body.to_string().contains("hunter2"));
 
 **More than one writer.** `SqliteTrail::emit(event)` appends after the head it reads. `emit_after(head, event)` appends after a head you name (get one from `trail.head()?`: `None` for an empty trail, else a `Head { seq, hash, epoch }`). If another writer has already appended after that head, either call returns `Error::Conflict { seq }`, where `seq` is the next sequence number (`head.seq + 1`, or 0 on an empty trail), and the event is not stored: read the head again and retry.
 
-To fence out a writer whose lease lapsed, hold a PersistAnt lease and pass its fencing token (a `u64`, greater for each later holder of the key) to `emit_fenced(event, token)` or `emit_after_fenced(head, event, token)`; both return the stored `Record`. The lease comes from PersistAnt's own handle on the same database (an async API; add `persistant` and an async runtime to your `Cargo.toml`):
+To fence out a writer whose lease lapsed, hold a PersistAnt lease and pass its fencing token (a `u64`, greater for each later holder of the key) to `emit_fenced(event, token)` or `emit_after_fenced(head, event, token)`; both return the stored `Record`. The lease comes from PersistAnt's own handle on the same database (an async API; add `persistant` and an async runtime such as `tokio` to your `Cargo.toml`). The trail records the highest token it has accepted as `Head::epoch`:
 
 ```rust,no_run
 use auditant::{Event, SqliteTrail};
@@ -120,6 +120,7 @@ async fn append_under_a_lease() {
         key_id: None,
         body: json!({"actor": "u1", "outcome": "ok"}),
     };
+    // `lease.token()` is a `u64`; the event `time` is UTC RFC 3339 (`...Z`).
     trail.emit_fenced(event, lease.token()).unwrap();
 }
 ```
@@ -128,9 +129,9 @@ How the fence behaves:
 - The trail stores the highest token it has accepted (`Head::epoch`, read with `trail.head()?`). A token equal to it is accepted, so the current holder appends repeatedly; a higher token takes over; a lower token is refused with `Conflict` and nothing is written.
 - A stale holder is refused only after a newer holder has appended: until then the stored token is still the old one.
 - The stored token stays in the trail. Once any fenced append has been made, `emit`, `emit_after` and `emit_checkpointed` (they use token 0) are refused with `Conflict`, so every writer of that trail passes a token.
-- A lost race and a stale token are both `Conflict` and carry only `seq`. To tell them apart, compare your token with `trail.head()?.epoch`: a token below it will never succeed (take the lease again), a token equal to or above it lost a race (read the head and retry). One variant covers both because in each case this append did not happen; a separate variant would be a breaking change to `Error` (ROADMAP row 27, scheduled).
+- A lost race and a stale token are both `Conflict` and carry only `seq`. To tell them apart, compare your token with `trail.head()?.epoch`: a token below it will never succeed (take the lease again), a token equal to or above it lost a race (read the head and retry; on an empty trail the epoch is 0, so only a lost race is possible). One variant covers both because in each case this append did not happen; a separate variant would be a breaking change to `Error` (ROADMAP row 27, scheduled).
 - Keep the lease alive while you write (`lease.renew(ttl).await`): a lapsed lease is noticed only when a newer holder has appended, as above.
-- To sign checkpoints on a fenced trail until `emit_checkpointed_fenced` exists (ROADMAP row 27), append with `emit_fenced`, then when `(record.seq + 1) % every == 0` call `Checkpoint::sign(&record, time, &signer)` and `trail.write_checkpoint(&cp)`.
+- To sign checkpoints on a fenced trail until `emit_checkpointed_fenced` exists (ROADMAP row 27), append with `emit_fenced`, then when `(record.seq + 1) % every == 0` call `Checkpoint::sign(&record, time, &signer)` and `trail.write_checkpoint(&cp)` (`use auditant::{Checkpoint, CheckpointSigner}`; `signer` is the signing key of the checkpoint example below; both calls return a `Result`, and `write_checkpoint` takes no token). A checkpoint skipped by a crash can be signed later from that record.
 - Appending the same event (equal `time`, `schema`, `key_id` and `body`) after the same head again (`emit_after`, `emit_after_fenced`) returns the record already stored, whatever the token, but the token is checked first: a stale token is refused even for a repeat. A different event for that sequence number is a `Conflict`.
 - Fencing needs a backend with `lock.lease` and `lock.fencing` (SQLite, PostgreSQL, MySQL and MariaDB; a plain-file or object store is refused when the lease handle is opened). The code above is tested on SQLite; the fenced appends themselves are tested on all four, and `tests/fence_lease.rs` runs two processes with a real lease.
 

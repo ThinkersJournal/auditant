@@ -43,7 +43,16 @@ fn store_err(e: impl std::fmt::Display) -> Error {
     Error::Store(e.to_string())
 }
 
-/// A trail on a PersistAnt kv backend.
+/// A trail on a PersistAnt kv backend (SQLite, or a server through `open_backend`).
+///
+/// It is `Send` and `Sync`: it can move to another thread and be shared between threads (the
+/// compiler checks this in `tests/send_sync.rs`). The check refuses a type that holds an `Rc`:
+///
+/// ```compile_fail
+/// fn send<T: Send>() {}
+/// struct HoldsRc(std::rc::Rc<u8>);
+/// send::<HoldsRc>();
+/// ```
 pub struct SqliteTrail {
     kv: KvHandle,
     /// Key prefix (empty, or `<name>/`) so several trails can share one database.

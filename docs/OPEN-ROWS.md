@@ -34,6 +34,21 @@ Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Row 11 (the fenci
 
 **Still open.** Whether the token should also stamp each record (it need not: the head is the only guarded write), and whether a lease should be per trail or per process.
 
+## Row 27, design note: a typed stale-token error and a fenced checkpointed append (written 2026-12-21, no code)
+
+**Gap.** `emit_fenced` and `emit_after_fenced` refuse a stale token with `Error::Conflict { seq }`, the same value as a lost race, so a caller must read `head().epoch` to tell them apart (the README says how). `emit_checkpointed` appends with token 0 and is refused on a trail that has had a fenced append, so a fenced writer cannot sign checkpoints through it.
+
+**Plan, one Breaking PR.**
+1. `Error::StaleToken { seq, token, epoch }`: the sequence number the append wanted, the token presented and the stored epoch. It is returned where `fence::admit` refuses (`emit_after_fenced`'s pre-check and `advance_head`), so `emit` and `emit_after` on a fenced trail return `StaleToken { token: 0, .. }`. A lost race stays `Conflict`.
+2. `emit_checkpointed_fenced(ev, every, time, signer, token)`: the same as `emit_checkpointed` with the append done by `emit_fenced`.
+3. `#[non_exhaustive]` on `Error`, in the same release, so a later variant is not Breaking again.
+
+**Version consequence.** `Error` is an exhaustive public enum today: a new variant breaks a consumer's exhaustive `match`, and `#[non_exhaustive]` breaks it once more for the same reason. Pre-1.0 that is a minor number (the gate allocates it). Code that matched `Conflict` to detect a stale token stops matching it; the UPGRADING entry says to match `StaleToken`.
+
+**Tests, known-bad first.** A stale token returns `StaleToken` with the stored epoch and the presented token (fails today: it returns `Conflict`); a lost race with a current token still returns `Conflict`; `emit` on a fenced trail returns `StaleToken { token: 0, .. }`; `emit_checkpointed_fenced` signs a checkpoint at the interval and a stale token signs none; a mutation run of the changed `admit` call sites at `--jobs 1`.
+
+**Argument against, for the PM.** None strong: the cost is one Breaking release; the README workaround (compare with `head().epoch`) is a read plus a compare, race-free for a token below the epoch because the epoch never goes down.
+
 ## ROADMAP row 12: the plain-file trail
 
 **Blocker.** The single-writer guard needs `kv.compare_and_swap`; PersistAnt's plain-file store (`fs`) is a blob store and refuses it. Owner: the persistant lane (blob compare-and-swap). No [ASK] sent, because no consumer has asked.

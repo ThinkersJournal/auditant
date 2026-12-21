@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 - 2026-12-21 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
 
 - Checkpoints: the hex fields (key, signature) accept hex digits only; a sign such as `+` is refused.
 - Tests: fenced appends on the server backends, a two-process test with a real PersistAnt lease, property tests for segments and the fenced path; `persistant` 0.30.21.

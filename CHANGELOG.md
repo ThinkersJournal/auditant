@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 - 2026-12-23 (allocated by pm-assist; docs and records only, not breaking)
 
 - Docs: README section on fenced appends and several writers (a complete example, how to tell a lost race from a refused token, checkpoints on a fenced trail); mutation records for `src/fence.rs` (5 of 5 caught), `src/plain.rs` and `src/checkpoint.rs` (24 of 25 caught, 1 unviable); the design note for the next error variant.
 

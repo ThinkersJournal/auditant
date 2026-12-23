@@ -160,3 +160,30 @@ fn verify_all_on_an_empty_sqlite_trail_is_none_and_on_a_written_one_the_head_has
     let r = t.emit(ev(0)).unwrap();
     assert_eq!(t.verify_all().unwrap(), Some(r.hash));
 }
+
+#[test]
+fn a_checkpoint_from_a_fenced_append_verifies_with_its_key_and_is_refused_with_another() {
+    use ed25519_dalek::SigningKey;
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    let key = SigningKey::from_bytes(&[3u8; 32]);
+    let other = SigningKey::from_bytes(&[4u8; 32]);
+    let time = "2026-12-21T00:00:10Z";
+    let mut got = Vec::new();
+    for n in 0..5 {
+        let (_, cp) = t.emit_checkpointed_fenced(ev(n), 2, time, &key, 7).unwrap();
+        got.extend(cp);
+    }
+    assert_eq!(got.iter().map(|c| c.seq).collect::<Vec<_>>(), vec![1, 3]);
+    let head = t.head().unwrap().unwrap();
+    assert_eq!(
+        t.verify_against(&got[0], &key.verifying_key()).unwrap(),
+        Some(head.hash)
+    );
+    assert_eq!(
+        t.verify_against(&got[0], &other.verifying_key()),
+        Err(Error::BadSignature)
+    );
+    let json = serde_json::to_string(&got[0]).unwrap();
+    assert_eq!(serde_json::from_str::<Checkpoint>(&json).unwrap(), got[0]);
+}

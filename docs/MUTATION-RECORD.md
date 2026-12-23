@@ -87,3 +87,11 @@ Not run: Linux and macOS. `src/fence.rs` after the change: see its section below
 ## `src/fence.rs` (2026-12-21, tree of main cc523fc = 0.6.0, `--jobs 1`, own target dir `C:/Projects/auditant-mut-target`, Windows)
 
 `cargo mutants --jobs 1 --all-features -f src/fence.rs` (baseline 72 s build + 45 s test, timeout 230 s): **5 mutants tested: 5 caught, 0 missed, 0 unviable, 0 timeouts.** Not run: Linux and macOS, the server backends (this file takes no server).
+
+## `src/plain.rs` (2026-12-22, source of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/plain.rs` (baseline 175 s build + 84 s test, timeout 422 s): **15 mutants tested: 7 caught, 0 missed, 6 unviable, 2 timeouts.** The two timeouts are hangs, not assertions, and are not counted as caught: `src/plain.rs:16:5` `key` returning `"xyzzy"` and `src/plain.rs:44:9` `head_seq` returning `Ok(None)` (each makes the two-process append loop spin on lost races, as in the 2026-12-18 run). Not run: Linux and macOS.
+
+## `src/checkpoint.rs` (2026-12-22, tree of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/checkpoint.rs` after the hex-digit change (baseline 86 s build + 49 s test, timeout 250 s): **25 mutants tested: 24 caught, 0 missed, 1 unviable (`Checkpoint::sign` returning `Ok(Default::default())`), 0 timeouts.** Not run: Linux and macOS.

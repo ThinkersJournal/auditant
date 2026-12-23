@@ -90,7 +90,7 @@ Not run: Linux and macOS. `src/fence.rs` after the change: see its section below
 
 ## `src/plain.rs` (2026-12-22, source of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
 
-`cargo mutants --jobs 1 --all-features -f src/plain.rs` (baseline 175 s build + 84 s test, timeout 422 s): **15 mutants tested: 7 caught, 0 missed, 6 unviable, 2 timeouts.** The two timeouts are hangs, not assertions, and are not counted as caught: `src/plain.rs:16:5` `key` returning `"xyzzy"` and `src/plain.rs:44:9` `head_seq` returning `Ok(None)` (each makes the two-process append loop spin on lost races, as in the 2026-12-18 run). Not run: Linux and macOS.
+`cargo mutants --jobs 1 --all-features -f src/plain.rs` (baseline 175 s build + 84 s test, timeout 422 s): **15 mutants tested: 7 caught, 0 missed, 6 unviable, 2 timeouts.** The two timeouts are **timeout, unconfirmed**: not counted as caught, and not rerun with a longer limit. `src/plain.rs:16:5` `key` returning `"xyzzy"` and `src/plain.rs:44:9` `head_seq` returning `Ok(None)`. By reading, each hangs the test's writer loop: with one constant key every create after the first is refused, and with a head that is always `None` every append wants sequence number 0, so the loop retries `Conflict` forever and never reaches its 40 wins. The same two timed out in the 2026-12-18 run. Not run: Linux and macOS.
 
 ## `src/checkpoint.rs` (2026-12-22, tree of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
 

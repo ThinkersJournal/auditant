@@ -80,6 +80,18 @@ Command: `cargo mutants --jobs 1 --all-features -f src/store.rs` with `AUDITANT_
 
 An earlier run of the same file with only `--test backends` (59 mutants: 14 caught, 31 missed, 13 unviable, 1 timeout) is an upper bound, not a result: it never ran the other test files, so its 31 missed are not gaps.
 
-Not run: Linux and macOS, and `src/fence.rs` after the change (queued separately).
+Not run: Linux and macOS. `src/fence.rs` after the change: see its section below (5 of 5 caught).
 
 **Rerun of the one miss (2026-12-20, same command with `-F "delete ! in SqliteTrail::emit_after_fenced"`, baseline 104 s build + 50 s test, timeout 253 s): 1 mutant tested, 1 caught** (`store.rs:165:12`), by the new test. The other 67 mutants were not rerun.
+
+## `src/fence.rs` (2026-12-21, tree of main cc523fc = 0.6.0, `--jobs 1`, own target dir `C:/Projects/auditant-mut-target`, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/fence.rs` (baseline 72 s build + 45 s test, timeout 230 s): **5 mutants tested: 5 caught, 0 missed, 0 unviable, 0 timeouts.** Not run: Linux and macOS, the server backends (this file takes no server).
+
+## `src/plain.rs` (2026-12-22, source of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/plain.rs` (baseline 175 s build + 84 s test, timeout 422 s): **15 mutants tested: 7 caught, 0 missed, 6 unviable, 2 timeouts.** The two timeouts are **timeout, unconfirmed**: not counted as caught, and not rerun with a longer limit. `src/plain.rs:16:5` `key` returning `"xyzzy"` and `src/plain.rs:44:9` `head_seq` returning `Ok(None)`. By reading, each hangs the test's writer loop: with one constant key every create after the first is refused, and with a head that is always `None` every append wants sequence number 0, so the loop retries `Conflict` forever and never reaches its 40 wins. The same two timed out in the 2026-12-18 run. Not run: Linux and macOS.
+
+## `src/checkpoint.rs` (2026-12-22, tree of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/checkpoint.rs` after the hex-digit change (baseline 86 s build + 49 s test, timeout 250 s): **25 mutants tested: 24 caught, 0 missed, 1 unviable (`Checkpoint::sign` returning `Ok(Default::default())`), 0 timeouts.** Not run: Linux and macOS.

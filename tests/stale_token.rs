@@ -97,3 +97,66 @@ fn a_fenced_writer_signs_a_checkpoint_at_the_interval_and_a_stale_one_signs_none
         Err(Error::Store(_))
     ));
 }
+
+#[test]
+fn a_repeat_is_checked_against_the_epoch_of_the_head_it_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    let r0 = t.emit_fenced(ev(0), 2).unwrap();
+    let head = Head {
+        seq: r0.seq,
+        hash: r0.hash,
+        epoch: 2,
+    };
+    let r1 = t.emit_after_fenced(Some(head.clone()), ev(1), 2).unwrap();
+    // The same event after the same head and token: the stored record comes back.
+    assert_eq!(
+        t.emit_after_fenced(Some(head.clone()), ev(1), 2).unwrap(),
+        r1
+    );
+    // A newer holder writes; the repeat still names the old head, so it is answered with the
+    // stored record.
+    t.emit_fenced(ev(2), 3).unwrap();
+    assert_eq!(
+        t.emit_after_fenced(Some(head.clone()), ev(1), 2).unwrap(),
+        r1
+    );
+    // A head that carries the higher epoch refuses the lower token before anything is written.
+    let newer = Head { epoch: 3, ..head };
+    assert_eq!(
+        t.emit_after_fenced(Some(newer), ev(1), 2).unwrap_err(),
+        Error::StaleToken {
+            seq: 1,
+            token: 2,
+            epoch: 3
+        }
+    );
+}
+
+#[test]
+fn an_unfenced_checkpointed_append_on_a_fenced_trail_is_a_stale_token_error() {
+    use ed25519_dalek::SigningKey;
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    let key = SigningKey::from_bytes(&[7u8; 32]);
+    t.emit_fenced(ev(0), 5).unwrap();
+    assert_eq!(
+        t.emit_checkpointed(ev(1), 2, "2026-12-21T00:00:10Z", &key)
+            .unwrap_err(),
+        Error::StaleToken {
+            seq: 1,
+            token: 0,
+            epoch: 5
+        }
+    );
+    assert_eq!(t.head().unwrap().unwrap().seq, 0, "nothing was written");
+}
+
+#[test]
+fn verify_all_on_an_empty_sqlite_trail_is_none_and_on_a_written_one_the_head_hash() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = open(&dir);
+    assert_eq!(t.verify_all().unwrap(), None);
+    let r = t.emit(ev(0)).unwrap();
+    assert_eq!(t.verify_all().unwrap(), Some(r.hash));
+}

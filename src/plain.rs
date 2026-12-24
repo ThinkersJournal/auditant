@@ -23,6 +23,9 @@ fn store_err(e: impl std::fmt::Display) -> Error {
 pub(crate) struct PlainTrail {
     kv: KvHandle,
     lists: std::cell::Cell<u64>,
+    /// The head this handle last saw (`None`: not looked up yet). It is only a hint: a create that
+    /// loses the race is how a stale one is noticed, and the trail is listed again then.
+    hint: std::cell::Cell<Option<Option<u64>>>,
 }
 
 impl PlainTrail {
@@ -36,6 +39,7 @@ impl PlainTrail {
         Ok(PlainTrail {
             kv,
             lists: std::cell::Cell::new(0),
+            hint: std::cell::Cell::new(None),
         })
     }
 
@@ -106,8 +110,28 @@ impl PlainTrail {
         }
     }
 
+    /// Append after the head this handle last saw, listing the trail only for the first append and
+    /// after losing a race (another handle wrote since): the hint can be behind, never trusted.
     pub(crate) fn emit(&self, ev: Event) -> Result<Record, Error> {
-        self.emit_after(self.head_seq()?, ev)
+        let mut last = None;
+        for _ in 0..8 {
+            let head = match self.hint.get() {
+                Some(h) => h,
+                None => self.head_seq()?,
+            };
+            match self.emit_after(head, ev.clone()) {
+                Ok(r) => {
+                    self.hint.set(Some(Some(r.seq)));
+                    return Ok(r);
+                }
+                Err(e @ (Error::Conflict { .. } | Error::Corrupt(_))) => {
+                    self.hint.set(None); // look again
+                    last = Some(e);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last.expect("the loop ran"))
     }
 
     pub(crate) fn verify_all(&self) -> Result<Option<String>, Error> {

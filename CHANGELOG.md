@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 - 2026-12-24 (allocated by pm-assist)
 
 - The guard now checks the stored epoch before writing.
 

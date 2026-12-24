@@ -30,7 +30,10 @@ fn main() {
     }
 
     let latest = trail.latest_checkpoint().unwrap().unwrap();
-    trail.verify_against(&latest, &key.verifying_key()).unwrap();
+    // Seven records, a checkpoint every third: records 2 and 5 are checkpointed, so the latest is 5.
+    assert_eq!(latest.seq, 5);
+    let head_hash = trail.verify_against(&latest, &key.verifying_key()).unwrap();
+    assert_eq!(head_hash, Some(trail.head().unwrap().unwrap().hash));
     println!(
         "trail verifies against the checkpoint at record {}",
         latest.seq

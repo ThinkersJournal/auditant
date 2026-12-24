@@ -53,6 +53,7 @@ dependencies = [
  "erased-serde",
  "persistant",
  "proptest",
+ "rand",
  "redactant",
  "serde",
  "serde_json",

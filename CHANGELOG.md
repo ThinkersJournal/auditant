@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Requires redactant 0.1.25 or newer.
+
 ## 0.7.1 - 2026-12-24 (allocated by pm-assist)
 
 - The guard now checks the stored epoch before writing.

@@ -135,7 +135,7 @@ How the fence behaves:
 - Appending the same event (equal `time`, `schema`, `key_id` and `body`) after the same head again (`emit_after`, `emit_after_fenced`) returns the record already stored. The token is compared with the stored epoch, whatever epoch the head you pass carries: once a newer holder has written, a repeat with a lower token is refused with `StaleToken` before anything is written. A different event for that sequence number is a `Conflict`.
 - Fencing needs a backend with `lock.lease` and `lock.fencing` (SQLite, PostgreSQL, MySQL and MariaDB; a plain-file or object store is refused when the lease handle is opened). The code above is tested on SQLite; the fenced appends themselves are tested on all four, and `tests/fence_lease.rs` runs two processes with a real lease.
 
-Known users: secretant-mcp uses auditant as an extra audit sink (SQLite through PersistAnt). PersistAnt 0.29.10 declares MariaDB's `Process` durability, which is what lets the `mariadb` id open.
+Known users: secretant-mcp uses auditant as an extra audit sink (SQLite through PersistAnt). PersistAnt declares MariaDB's `Process` durability, which is what lets the `mariadb` id open (the `mariadb_trail` test opens it).
 
 The SQLite path needs no extra feature; the program below also uses `tempfile` (`cargo add tempfile`). It is the whole flow. `every` must be at least 1; 0 is refused.
 

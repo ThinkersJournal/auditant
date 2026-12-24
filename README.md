@@ -164,7 +164,7 @@ assert!(head_hash.is_some());
 
 ## Examples
 
-Runnable programs in `examples/` of the repository or the unpacked crate source (run them from there with `cargo run --example <name>`; CI runs each one and each asserts its result): `mem_trail` (append, verify, an edit caught), `typed_event`, `dynamic_event`, `segments_jsonl` (export and verify a segment), `sqlite_checkpoints` (SQLite trail with signed checkpoints).
+Runnable programs in `examples/` of the repository or the unpacked crate source (run them from there with `cargo run --example <name>`; CI runs each one and each asserts its result): `mem_trail` (append, verify, an edit caught), `typed_event`, `dynamic_event`, `segments_jsonl` (export and verify a segment), `sqlite_checkpoints` (SQLite trail with signed checkpoints), `stale_token` (one writer retrying after a refused fencing token) and `two_writers` (threads racing, a lost race retried, a stale holder stopping).
 
 ## Limits
 

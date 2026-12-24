@@ -22,6 +22,7 @@ fn store_err(e: impl std::fmt::Display) -> Error {
 
 pub(crate) struct PlainTrail {
     kv: KvHandle,
+    lists: std::cell::Cell<u64>,
 }
 
 impl PlainTrail {
@@ -32,7 +33,16 @@ impl PlainTrail {
             .collect();
         let needs = ProviderNeeds::new(caps, Durability::Volatile);
         let kv = registry::open_named("fs", &Endpoint::path(dir), &needs).map_err(store_err)?;
-        Ok(PlainTrail { kv })
+        Ok(PlainTrail {
+            kv,
+            lists: std::cell::Cell::new(0),
+        })
+    }
+
+    /// How many times the trail has listed `rec/` to find its head.
+    #[cfg(test)]
+    pub(crate) fn list_runs(&self) -> u64 {
+        self.lists.get()
     }
 
     fn blob(&self) -> BlobHandle<'_> {
@@ -41,6 +51,7 @@ impl PlainTrail {
 
     /// The highest sequence number present, or `None` for an empty trail.
     pub(crate) fn head_seq(&self) -> Result<Option<u64>, Error> {
+        self.lists.set(self.lists.get() + 1);
         let (mut after, mut last) = (None::<String>, None::<String>);
         loop {
             let page = self
@@ -126,6 +137,44 @@ mod tests {
             key_id: None,
             body: json!({"writer": who, "n": n}),
         }
+    }
+
+    #[test]
+    fn appends_after_the_first_do_not_list_the_trail_again() {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        for i in 0..6 {
+            assert_eq!(t.emit(ev(i, "x")).unwrap().seq, i);
+        }
+        assert_eq!(
+            t.list_runs(),
+            1,
+            "one listing to find the head, then the hint"
+        );
+        assert_eq!(
+            t.verify_all().unwrap(),
+            t.record(5).unwrap().map(|r| r.hash)
+        );
+    }
+
+    #[test]
+    fn a_stale_hint_loses_no_record() {
+        let d = tempfile::tempdir().unwrap();
+        let a = PlainTrail::open(d.path()).unwrap();
+        let b = PlainTrail::open(d.path()).unwrap();
+        assert_eq!(a.emit(ev(0, "a")).unwrap().seq, 0);
+        // b writes three records; a's hint still says the head is 0.
+        for i in 1..4 {
+            assert_eq!(b.emit(ev(i, "b")).unwrap().seq, i);
+        }
+        // a's next append is not lost and does not overwrite: it lands after b's records.
+        assert_eq!(a.emit(ev(4, "a")).unwrap().seq, 4);
+        assert_eq!(a.emit(ev(5, "a")).unwrap().seq, 5);
+        assert!(a.verify_all().unwrap().is_some());
+        let who: Vec<_> = (0..6)
+            .map(|i| a.record(i).unwrap().unwrap().body["writer"].clone())
+            .collect();
+        assert_eq!(who, ["a", "b", "b", "b", "a", "a"]);
     }
 
     #[test]

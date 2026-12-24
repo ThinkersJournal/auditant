@@ -209,7 +209,7 @@ fn the_blake3_primitive_matches_the_published_derive_key_vectors() {
 fn a_record_hash_is_blake3_derive_key_over_prev_and_the_canonical_record() {
     let mut t = MemTrail::default();
     let r = t.emit(ev(0)).unwrap();
-    let mut v = serde_json::to_value(&r).unwrap();
+    let mut v = serde_json::to_value(r).unwrap();
     v.as_object_mut().unwrap().remove("hash");
     let canon = serde_json_canonicalizer::to_vec(&v).unwrap();
     let mut input = r.prev.as_bytes().to_vec();

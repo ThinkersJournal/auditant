@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-24 (allocated by pm-assist; BREAKING)
 
 - **Breaking:** `Error` is `#[non_exhaustive]` and has a new variant `StaleToken { seq, token, epoch }`: a fencing token below the trail's stored epoch is refused with it; `Conflict` is for a lost race only. `emit` and `emit_after` (token 0) on a fenced trail return `StaleToken { token: 0, .. }`.
 - New: `SqliteTrail::emit_checkpointed_fenced(event, every, time, signer, token)`.

@@ -95,3 +95,7 @@ Not run: Linux and macOS. `src/fence.rs` after the change: see its section below
 ## `src/checkpoint.rs` (2026-12-22, tree of main cc523fc = 0.6.0, `--jobs 1`, `--all-features`, own target dir, Windows)
 
 `cargo mutants --jobs 1 --all-features -f src/checkpoint.rs` after the hex-digit change (baseline 86 s build + 49 s test, timeout 250 s): **25 mutants tested: 24 caught, 0 missed, 1 unviable (`Checkpoint::sign` returning `Ok(Default::default())`), 0 timeouts.** Not run: Linux and macOS.
+
+## `src/store.rs`, the refused-token error and the fenced checkpointed append (2026-12-22, `--jobs 1`, `--all-features`, own target dir, Windows)
+
+`cargo mutants --jobs 1 --all-features -f src/store.rs --re 'emit_after_fenced|advance_head|emit_checkpointed|checkpoint_after|stale|emit_fenced'` on the branch that adds `Error::StaleToken` and `emit_checkpointed_fenced` (baseline 79 s build + 83 s test, timeout 418 s): **20 mutants tested: 11 caught, 0 missed, 9 unviable, 0 timeouts.** The unviable ones return `Default::default()` for a type that has no default (`stale`, `emit_fenced`, `emit_after_fenced`, `emit_checkpointed`, `emit_checkpointed_fenced`, `checkpoint_after`). The filter selects only the changed functions; the rest of the file keeps its 0.5.0 record. Not run: Linux and macOS.

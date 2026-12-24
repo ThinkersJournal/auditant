@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 - 2026-12-24 (allocated by pm-assist; BREAKING)
+
+- **Breaking:** `Error` is `#[non_exhaustive]` and has a new variant `StaleToken { seq, token, epoch }`: a fencing token below the trail's stored epoch is refused with it; `Conflict` is for a lost race only. `emit` and `emit_after` (token 0) on a fenced trail return `StaleToken { token: 0, .. }`.
+- New: `SqliteTrail::emit_checkpointed_fenced(event, every, time, signer, token)`.
+
 ## 0.6.1 - 2026-12-23 (allocated by pm-assist; docs and records only, not breaking)
 
 - Docs: README section on fenced appends and several writers (a complete example, how to tell a lost race from a refused token, checkpoints on a fenced trail); mutation records for `src/fence.rs` (5 of 5 caught), `src/plain.rs` and `src/checkpoint.rs` (24 of 25 caught, 1 unviable); the design note for the next error variant.

@@ -1,5 +1,11 @@
 # Upgrading
 
+## 0.6.x to the next minor
+
+- `Error` is `#[non_exhaustive]`: a `match` on it needs a `_` arm.
+- A fencing token below the trail's stored epoch is `Error::StaleToken { seq, token, epoch }`, not `Conflict`. Match `StaleToken` to take the lease again; `Conflict` now means a lost race only (read the head and retry). `emit` and `emit_after` on a trail that has had a fenced append return `StaleToken { token: 0, .. }`.
+- `emit_checkpointed_fenced` is the fenced counterpart of `emit_checkpointed`.
+
 ## 0.4.x to 0.5.0
 
 - Retry: `emit_after` with the same event after the same head returns the stored record; a different event for that sequence number conflicts. Two writers that submit byte-identical events after the same head are therefore indistinguishable and produce one record.

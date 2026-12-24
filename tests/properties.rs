@@ -176,9 +176,9 @@ proptest! {
                     epoch = token;
                     count += 1;
                 }
-                Err(Error::Conflict { seq }) => {
+                Err(Error::StaleToken { seq, token: t, epoch: e }) => {
                     prop_assert!(token < epoch);
-                    prop_assert_eq!(seq, next);
+                    prop_assert_eq!((seq, t, e), (next, token, epoch));
                 }
                 Err(e) => prop_assert!(false, "unexpected {e:?}"),
             }

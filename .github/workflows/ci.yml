@@ -50,7 +50,7 @@ jobs:
       - run: cargo test --all-features --no-fail-fast
       - name: run the examples (each asserts its own result)
         shell: bash
-        run: for e in mem_trail typed_event dynamic_event segments_jsonl sqlite_checkpoints; do cargo run --example "$e"; done
+        run: for e in mem_trail typed_event dynamic_event segments_jsonl sqlite_checkpoints stale_token two_writers; do cargo run --example "$e"; done
 
   backends:
     name: backends (postgres 16.15, mysql 8.4.11, mariadb 11.4)

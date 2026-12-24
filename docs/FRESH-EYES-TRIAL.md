@@ -90,3 +90,21 @@ Agent: Sonnet sub-agent (model pinned), a registry dependency `auditant = "0.5.0
 Limit: one agent, Windows only, SQLite only; the first build waited about 6,900 s for a build slot because of a wrong flag, which is a process cost, not a README finding.
 
 — lane: auditant
+
+# Trial 6 (2026-12-21), the fenced-token docs on `lane-stale-token`
+
+Two Sonnet sub-agents (model pinned), each given ONLY README.md and docs/UPGRADING.md of a `git archive` of the branch plus a path dependency, no other crate file, tasks: a retry loop that handles `Error::StaleToken { seq, token, epoch }` and a lost race, a correct `emit_checkpointed_fenced` call, and a `match` on `Error`. Windows.
+
+- Read 1 (7dc6b59's parent, 2b28a4e): compiled and ran first time. Gaps named and fixed in the README: where `Error` is imported from, what token to take without a lease, the argument types of `emit_checkpointed_fenced`, and the fenced call being findable from the checkpoint paragraph.
+- Read 2 (7dc6b59): compiled and ran first time (exit 0, all asserts held: stale token refused with the three values, a new token `epoch + 1` appended, two checkpoints signed, a stale checkpointed append refused and signed nothing). Remaining guesses were types the compiler confirmed (`head()` returns `Result<Option<Head>>`, `seq` and `epoch` are `u64`, `Error` has `Display`); none was about behaviour. The `Conflict` arm was not exercised (it needs a second writer).
+- Limit: Windows, SQLite only, one agent per read, plain-number tokens (no PersistAnt lease).
+
+# Trial 7 (2026-12-21), two racing writers (same branch, README + UPGRADING only)
+
+One Sonnet sub-agent (model pinned): three threads, each with its own `SqliteTrail::open` of one file; two writers share token 2 and must store 15 events each despite lost races, one holds token 1 and must stop at once; a lost race is retried, a refused token stops that writer. Windows.
+
+- Result: compiled after one rustdoc lookup; 3 runs exited 0 (lost races per writer 0 to 9, the stale writer stored 0, head seq 30, chain verifies, 31 records).
+- Behaviour guesses: none (`Conflict` retried with the same token, `StaleToken` stops, as the README says). Gaps named and fixed in the README (a54a955): the README never mentioned `verify_all` (the agent guessed a `records()` method that does not exist and read rustdoc to find it), the `Head` field types, and how to put a trail at epoch N without a lease (one `emit_fenced(event, N)`).
+- Limit: threads in one process on Windows, SQLite only, one agent; the fixed text has not had a third read.
+
+Trial 7, third read (README at the fixes of a54a955): compiled first time, no rustdoc, 3 runs exit 0 (lost races 10, 21 and 7; head seq 30, epoch 2, 31 records, `verify_all` matched the head). Remaining guesses were small and are now in the README: that `emit_fenced` reads the head itself and can be retried in a plain loop after a `Conflict`, and that setting an epoch with `emit_fenced` stores a record. Not stated and not changed: whether `SqliteTrail` is `Send`/`Sync` (the task opens one per thread).

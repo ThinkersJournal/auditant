@@ -158,8 +158,12 @@ impl SqliteTrail {
         ev: Event,
         token: u64,
     ) -> Result<Record, Error> {
-        let epoch = head.as_ref().map_or(0, |h| h.epoch);
         let next_seq = head.as_ref().map_or(0, |h| h.seq + 1);
+        // The epoch checked is the larger of the one on the head you name and the stored one.
+        let epoch = head
+            .as_ref()
+            .map_or(0, |h| h.epoch)
+            .max(self.head()?.map_or(0, |h| h.epoch));
         // Refuse before writing the record, so a stale holder leaves nothing behind to adopt.
         fence::admit(epoch, token).map_err(|r| stale(r, next_seq))?;
         let prev_rec =

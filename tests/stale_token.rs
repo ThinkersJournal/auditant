@@ -99,7 +99,37 @@ fn a_fenced_writer_signs_a_checkpoint_at_the_interval_and_a_stale_one_signs_none
 }
 
 #[test]
-fn a_repeat_is_checked_against_the_epoch_of_the_head_it_names() {
+fn the_stored_epoch_is_checked_whatever_epoch_the_head_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("t.db");
+    let t = SqliteTrail::open(&path).unwrap();
+    t.emit(ev(0)).unwrap();
+    t.emit_fenced(ev(1), 5).unwrap();
+    let cur = t.head().unwrap().unwrap();
+    let low = Head {
+        epoch: 0,
+        ..cur.clone()
+    };
+    assert_eq!(
+        t.emit_after(Some(low), ev(99)).unwrap_err(),
+        Error::StaleToken {
+            seq: 2,
+            token: 0,
+            epoch: 5
+        }
+    );
+    drop(t);
+    // Nothing was stored: the head is where it was and the trail verifies.
+    let t = SqliteTrail::open(&path).unwrap();
+    let head = t.head().unwrap().unwrap();
+    assert_eq!(head.seq, 1);
+    assert_eq!(t.verify_all().unwrap(), Some(head.hash));
+    // The sequence number is still free for the current holder.
+    assert_eq!(t.emit_after_fenced(Some(cur), ev(2), 5).unwrap().seq, 2);
+}
+
+#[test]
+fn a_repeat_is_checked_against_the_stored_epoch() {
     let dir = tempfile::tempdir().unwrap();
     let t = open(&dir);
     let r0 = t.emit_fenced(ev(0), 2).unwrap();
@@ -114,22 +144,22 @@ fn a_repeat_is_checked_against_the_epoch_of_the_head_it_names() {
         t.emit_after_fenced(Some(head.clone()), ev(1), 2).unwrap(),
         r1
     );
-    // A newer holder writes; the repeat still names the old head, so it is answered with the
-    // stored record.
+    // A newer holder writes; the same repeat is now refused, whichever epoch the head names.
     t.emit_fenced(ev(2), 3).unwrap();
+    let refused = Error::StaleToken {
+        seq: 1,
+        token: 2,
+        epoch: 3,
+    };
     assert_eq!(
-        t.emit_after_fenced(Some(head.clone()), ev(1), 2).unwrap(),
-        r1
+        t.emit_after_fenced(Some(head.clone()), ev(1), 2)
+            .unwrap_err(),
+        refused
     );
-    // A head that carries the higher epoch refuses the lower token before anything is written.
     let newer = Head { epoch: 3, ..head };
     assert_eq!(
         t.emit_after_fenced(Some(newer), ev(1), 2).unwrap_err(),
-        Error::StaleToken {
-            seq: 1,
-            token: 2,
-            epoch: 3
-        }
+        refused
     );
 }
 

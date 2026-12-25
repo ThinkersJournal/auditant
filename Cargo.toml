@@ -1,6 +1,6 @@
 [package]
 name = "auditant"
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 rust-version = "1.95"
 description = "Structured audit events with an append-only, tamper-evident (BLAKE3 hash-chained, optionally Ed25519-checkpointed) trail over memory or SQL storage."
@@ -12,10 +12,10 @@ categories = ["cryptography", "data-structures"]
 exclude = ["HANDOFF.md", ".github/", ".coderipper.toml", ".gitattributes"]
 
 [dependencies]
-blake3 = "1.8.7"
+blake3 = "1.8.9"
 persistant = { version = "0.30.21", features = ["registry-sqlite"] }
 erased-serde = "0.4.12"
-redactant = { version = "0.1.21", features = ["derive", "serde"] }
+redactant = { version = "0.1.25", features = ["derive", "serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 serde_json_canonicalizer = "0.4.1"
@@ -31,7 +31,8 @@ __plain = []
 [dev-dependencies]
 tempfile = "3.27.0"
 proptest = "1.12.0"
-tokio = { version = "1.54.2", features = ["rt", "time"] }
+rand = "0.10.5"
+tokio = { version = "1.55.0", features = ["rt", "time"] }
 
 [package.metadata.docs.rs]
 all-features = true

@@ -223,6 +223,10 @@ fn time_must_be_utc_rfc3339() {
         "2026-13-19T00:00:00Z",
         "2026-11-19T24:00:00Z",
         "2026-11-19T00:00:00.Z",
+        // The last character must be an upper-case Z, whatever else is well formed.
+        "2026-11-19T00:00:00z",
+        "2026-11-19T00:00:00X",
+        "2026-11-19T00:00:00.5Q",
     ] {
         assert_eq!(mk(bad), Err(Error::BadTime { seq: 0 }), "{bad:?}");
     }

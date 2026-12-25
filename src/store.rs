@@ -20,7 +20,9 @@ use std::path::Path;
 /// The chain head: the last record's `seq` and `hash`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Head {
+    /// The last record's `seq`.
     pub seq: u64,
+    /// The last record's `hash`.
     pub hash: String,
     /// The highest fencing token that has written this head (0: none). A head stored before this
     /// field existed reads as 0, and a 0 is not written, so those bytes are unchanged.
@@ -110,6 +112,7 @@ impl SqliteTrail {
         format!("{}rec/{seq:020}", self.ns)
     }
 
+    /// The current head, or `None` for an empty trail.
     pub fn head(&self) -> Result<Option<Head>, Error> {
         match self.kv.get(&self.head_key()).map_err(store_err)? {
             None => Ok(None),
@@ -423,11 +426,11 @@ impl SqliteTrail {
 }
 
 #[cfg(test)]
-mod landed_tests {
+mod tests {
     use super::*;
     use serde_json::json;
 
-    fn ev(n: u64, who: &str) -> Event {
+    fn ev_by(n: u64, who: &str) -> Event {
         Event {
             time: "2026-12-18T00:00:00Z".into(),
             schema: "t/1".into(),
@@ -442,12 +445,12 @@ mod landed_tests {
     fn landed_means_this_exact_record_is_stored_and_the_head_has_reached_it() {
         let dir = tempfile::tempdir().unwrap();
         let t = SqliteTrail::open(&dir.path().join("t.db")).unwrap();
-        let r0 = t.emit(ev(0, "a")).unwrap();
-        let r1 = t.emit(ev(1, "a")).unwrap();
+        let r0 = t.emit(ev_by(0, "a")).unwrap();
+        let r1 = t.emit(ev_by(1, "a")).unwrap();
         assert!(t.landed(&r0).unwrap());
         assert!(t.landed(&r1).unwrap()); // the head has moved past r0, r0 is still ours
         // another writer's record for the same sequence number: a different body, a valid hash
-        let other = next_record(Some(&r0), ev(1, "b")).unwrap();
+        let other = next_record(Some(&r0), ev_by(1, "b")).unwrap();
         assert_eq!(other.seq, r1.seq);
         assert_ne!(other.hash, r1.hash);
         assert!(
@@ -455,7 +458,7 @@ mod landed_tests {
             "a different record at the same seq is not ours"
         );
         // a record the head has not reached
-        let next = next_record(Some(&r1), ev(2, "a")).unwrap();
+        let next = next_record(Some(&r1), ev_by(2, "a")).unwrap();
         assert!(!t.landed(&next).unwrap());
     }
 
@@ -465,17 +468,17 @@ mod landed_tests {
     fn settle_keeps_a_conflict_unless_the_record_is_already_in() {
         let dir = tempfile::tempdir().unwrap();
         let t = SqliteTrail::open(&dir.path().join("t.db")).unwrap();
-        let r0 = t.emit(ev(0, "a")).unwrap();
+        let r0 = t.emit(ev_by(0, "a")).unwrap();
         let conflict = || Err(Error::Conflict { seq: 1 });
         // ours and in: the conflict is not a failure
         assert!(t.settle(conflict(), &r0).is_ok());
         // another writer's record for the same seq, and one the head has not reached: still a conflict
-        let other = next_record(None, ev(0, "b")).unwrap();
+        let other = next_record(None, ev_by(0, "b")).unwrap();
         assert!(matches!(
             t.settle(conflict(), &other),
             Err(Error::Conflict { .. })
         ));
-        let ahead = next_record(Some(&r0), ev(1, "a")).unwrap();
+        let ahead = next_record(Some(&r0), ev_by(1, "a")).unwrap();
         assert!(matches!(
             t.settle(conflict(), &ahead),
             Err(Error::Conflict { .. })
@@ -487,12 +490,6 @@ mod landed_tests {
             Err(Error::Corrupt(_))
         ));
     }
-}
-
-#[cfg(test)]
-mod fenced_tests {
-    use super::*;
-    use serde_json::json;
 
     fn ev(n: u64) -> Event {
         Event {

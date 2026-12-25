@@ -49,6 +49,18 @@ Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Row 11 (the fenci
 
 **Argument against, for the PM.** None strong: the cost is one Breaking release; the README workaround (compare with `head().epoch`) is a read plus a compare, race-free for a token below the epoch because the epoch never goes down.
 
+## Row 19, design note: pruning without weakening verification (written 2026-12-21, no code)
+
+**Invariant.** After any prune, `verify_all` still proves every record that remains is intact and chained to what came before it, and a reader can tell a pruned trail from a truncated one. Today `verify_all` starts at genesis (`prev` of record 0 is `GENESIS`), so deleting the oldest records makes it fail at the first remaining record.
+
+**Design.** Verification starts from a checkpoint-anchored point instead of genesis: a stored anchor (`seq`, `hash`) taken from a signed checkpoint (`Checkpoint`, already stored beside the trail) or from an exported segment whose header head and chain are verified (`Segment`, `verify_segment`). `verify_all` then checks records from the anchor's `seq + 1` forward, using the anchor's hash as the first `prev`, and checks the anchor itself against the signed checkpoint. Nothing is deleted before the segment covering the range is exported and verified, and before a signed checkpoint at the segment's last `seq` is stored.
+
+**The attack it must refuse.** An attacker with write access to the store deletes recent records, or rewrites the oldest remaining ones, and records an anchor that matches the rewritten data. The anchor must therefore be a signed checkpoint (the signing key is not the store's), a `seq` that never moves backwards, and never past the highest signed checkpoint. A pruned trail whose anchor is unsigned or whose signature fails must fail verification, the same as `Truncated` does today.
+
+**Build order.** (a) this note; (b) tests first, known-bad: prune then tamper with the first remaining record (must be detected), prune with an unsigned or older anchor (must be refused), prune beyond the last signed checkpoint (must be refused), a pruned trail still verifies after reopen and across the backends; (c) code: a delete API only after (b) exists.
+
+**Open.** Where the anchor lives (a record in the store, or beside the trail), whether the prune call takes the checkpoint or finds the latest one, and the version consequence (a new public method on the store, new behaviour for `verify_all`: the gate decides whether that is Breaking).
+
 ## ROADMAP row 12: the plain-file trail
 
 **Blocker.** The single-writer guard needs `kv.compare_and_swap`; PersistAnt's plain-file store (`fs`) is a blob store and refuses it. Owner: the persistant lane (blob compare-and-swap). No [ASK] sent, because no consumer has asked.
@@ -72,6 +84,12 @@ PersistAnt's blob stores offer `create_exclusive` (fail if the key exists) even 
 - `tests/plain_files_create_exclusive.rs`: two OS processes race to `create_exclusive` the same 200 keys on `fs`; for every key exactly one wins (Windows, persistant 0.30.20: one process won 31, the other 169, no key twice, none missed; control in the test: a second create of one key is refused). Linux: first run is CI's `test (ubuntu-latest)` on the PR; not run locally.
 - `src/plain.rs` (`#[cfg(test)]` only): `PlainTrail` with `open(dir)`, `head_seq` (highest `rec/` key), `record`, `emit_after`, `emit`, `verify_all` over the same `Record` type. Tests: emit/verify/reopen; a second writer from the same head gets `Conflict`; a record overwritten below the trail is `HashMismatch`; and two OS processes appending 40 records each (Windows: 80 wins, 70 lost races, no duplicate sequence number, exactly 0..79, `verify_all` passes).
 - Not shown: Linux (CI), `fs-durable` or any power-cut property, a reader racing a writer on a half-written file (open point b above), head listing cost on a long trail (it lists every `rec/` key). Making it public needs a consumer and those answers.
+
+**Open points measured 2026-12-21 (Windows, persistant 0.30.21, tests in `src/plain.rs`, test-only):**
+- **(a) Torn file.** A half-written `rec/n` is `Error::Corrupt` to read, `verify_all` stops on it (not skipped), `head_seq` still counts it, and an append from that head is refused with `Corrupt`, so the chain cannot continue past it (`a_torn_record_file_is_corrupt_and_blocks_the_append_after_it`; control: restoring the bytes makes the trail whole). Durability class: plain `fs` is refused at the `Machine` class and opens at `Volatile`; `fs-durable` opens at `Machine` (`the_store_is_opened_at_volatile_durability_and_a_machine_class_is_refused_or_not`). So a public plain-file trail must open `fs-durable` for a power-cut claim and say `Volatile` for `fs`.
+- **(b) Reader racing a writer.** One thread appended 150 records while another verified in a loop: 73 whole reads, 0 torn reads, 0 other errors (`a_reader_racing_a_writer_never_sees_a_wrong_chain`). On Windows no half-written file was observed by a reader; this does not prove the store makes the create atomic, and the test accepts a torn read only as `Corrupt`, never as a wrong chain.
+- **(d) Head listing cost.** `head_seq` after 999, 1000, 1001, 2000 and 2001 records: 0.41 s, 0.41 s, 0.55 s, 1.06 s, 1.33 s, correct at every page boundary (`the_head_is_found_across_listing_page_boundaries`). Cost is linear in the records, about 0.5 s per 1000 here, so a cached head hint (design above) is needed before a long trail is usable; the hint must stay a hint (verify the record it names).
+- **Remaining before a public plain-file trail:** the cached head hint with its test (a stale hint must not cause a lost record), checkpoint rows `ck/<seq>` through `create_exclusive`, a mutation run of the new tests, and Linux (CI). None of these waits on another lane: the route that needs persistant blob compare-and-swap is separate and does wait on the persistant lane.
 
 ## Mutation testing of the test-only code
 

@@ -15,6 +15,8 @@
 //! confidentiality, multi-writer safety (see `docs/DESIGN.md` section 4).
 
 // The README's example is compiled and run as a doctest, so it cannot drift from the API.
+#![warn(missing_docs)]
+
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;

@@ -31,7 +31,9 @@ impl CheckpointSigner for SigningKey {
 /// writer cannot alter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Checkpoint {
+    /// The record the checkpoint covers.
     pub seq: u64,
+    /// That record's hash.
     pub hash: String,
     /// UTC RFC 3339 (`...Z`), the signer's clock: claimed, not proven.
     pub time: String,

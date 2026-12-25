@@ -15,8 +15,11 @@ const FORMAT: &str = "auditant-segment/1";
 /// First line of an export; every field is re-derived and checked on import.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SegmentHeader {
+    /// The export format name; an unknown one is refused on import.
     pub format: String,
+    /// The `seq` of the first record.
     pub first_seq: u64,
+    /// The `seq` of the last record.
     pub last_seq: u64,
     /// The `prev` of the first record (the previous segment's `head`, or [`GENESIS`]).
     pub prev: String,
@@ -27,7 +30,9 @@ pub struct SegmentHeader {
 /// A verified run of records.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
+    /// The header the records are checked against.
     pub header: SegmentHeader,
+    /// The records, consecutive.
     pub records: Vec<Record>,
 }
 

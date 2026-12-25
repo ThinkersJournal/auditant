@@ -46,13 +46,14 @@ dependencies = [
 
 [[package]]
 name = "auditant"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "blake3",
  "ed25519-dalek",
  "erased-serde",
  "persistant",
  "proptest",
+ "rand",
  "redactant",
  "serde",
  "serde_json",
@@ -1331,9 +1332,9 @@ dependencies = [
 
 [[package]]
 name = "redactant"
-version = "0.1.21"
+version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e66e9305440f1ae735527f69a44b9a1da831987cf84b52f50be1a1b5502feb95"
+checksum = "c70a322185d62b4c3f63c89cb7fe5035cc9002cf6fcf5e8f89b2a3b90dd2a82f"
 dependencies = [
  "erased-serde",
  "hmac",
@@ -1345,9 +1346,9 @@ dependencies = [
 
 [[package]]
 name = "redactant-derive"
-version = "0.1.21"
+version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca75cbab133ba00c12c69bc1b869a8b7ba2ade1e99580dd9c581b3838d706289"
+checksum = "c0047ff91c6dade420d57c2ce4eed1f9de99f1c3156ce0dabad4ea70bab0b263"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1899,9 +1900,9 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
-version = "1.54.2"
+version = "1.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
+checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
 dependencies = [
  "bytes",
  "libc",
@@ -1909,7 +1910,7 @@ dependencies = [
  "pin-project-lite",
  "socket2",
  "tokio-macros",
- "windows-sys 0.61.2",
+ "windows-link 0.101.0",
 ]
 
 [[package]]

@@ -181,6 +181,129 @@ mod tests {
         assert_eq!(t.verify_all(), Err(Error::HashMismatch { seq: 1 }));
     }
 
+    fn rec_path(d: &Path, seq: u64) -> std::path::PathBuf {
+        d.join("rec").join(format!("{seq:020}"))
+    }
+
+    /// Open point (a): a half-written `rec/n` is an error to read, never skipped, and it blocks the
+    /// next append from that head instead of letting the chain continue past it.
+    #[test]
+    fn a_torn_record_file_is_corrupt_and_blocks_the_append_after_it() {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        for i in 0..3 {
+            t.emit(ev(i, "x")).unwrap();
+        }
+        let whole = std::fs::read(rec_path(d.path(), 2)).unwrap();
+        std::fs::write(rec_path(d.path(), 2), &whole[..whole.len() / 2]).unwrap();
+        assert!(matches!(t.record(2), Err(Error::Corrupt(_))));
+        assert!(
+            matches!(t.verify_all(), Err(Error::Corrupt(_))),
+            "not skipped"
+        );
+        assert_eq!(
+            t.head_seq().unwrap(),
+            Some(2),
+            "the torn file still counts as the head"
+        );
+        assert!(matches!(t.emit(ev(3, "x")), Err(Error::Corrupt(_))));
+        assert_eq!(
+            t.head_seq().unwrap(),
+            Some(2),
+            "nothing was appended after it"
+        );
+        // control: restoring the bytes makes the trail whole again
+        std::fs::write(rec_path(d.path(), 2), &whole).unwrap();
+        t.verify_all().unwrap();
+        assert_eq!(t.emit(ev(3, "x")).unwrap().seq, 3);
+    }
+
+    /// Open point (b): a reader in one thread while another thread appends. Whatever the store does
+    /// for a create in progress, the reader must see a whole trail or an error it can name, and
+    /// every whole read must verify. Counts are printed, not asserted, because they depend on timing.
+    #[test]
+    fn a_reader_racing_a_writer_never_sees_a_wrong_chain() {
+        let d = tempfile::tempdir().unwrap();
+        drop(PlainTrail::open(d.path()).unwrap());
+        let dir = d.path().to_path_buf();
+        let writer = std::thread::spawn(move || {
+            let t = PlainTrail::open(&dir).unwrap();
+            for i in 0..150 {
+                t.emit(ev(i, "w")).unwrap();
+            }
+        });
+        let r = PlainTrail::open(d.path()).unwrap();
+        let (mut whole, mut corrupt, mut other) = (0u32, 0u32, 0u32);
+        while !writer.is_finished() {
+            match r.verify_all() {
+                Ok(_) => whole += 1,
+                Err(Error::Corrupt(_)) => corrupt += 1,
+                Err(_) => other += 1,
+            }
+        }
+        writer.join().unwrap();
+        eprintln!(
+            "plain reader race: {whole} whole reads, {corrupt} torn reads, {other} other errors"
+        );
+        assert_eq!(
+            other, 0,
+            "a read that is not whole must be Corrupt, never a wrong chain"
+        );
+        r.verify_all().unwrap();
+        assert_eq!(r.head_seq().unwrap(), Some(149));
+    }
+
+    /// Open point (a, durability): plain `fs` declares no more than process-level durability; the
+    /// class a caller can demand is what decides whether a power cut can leave a torn file.
+    #[test]
+    fn the_store_is_opened_at_volatile_durability_and_a_machine_class_is_refused_or_not() {
+        let d = tempfile::tempdir().unwrap();
+        let caps = || {
+            ["blob.read", "blob.list", "blob.create_exclusive"]
+                .iter()
+                .map(|c| CapabilityId::new(c.to_string()).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let volatile = ProviderNeeds::new(caps(), Durability::Volatile);
+        assert!(registry::open_named("fs", &Endpoint::path(d.path()), &volatile).is_ok());
+        let machine = ProviderNeeds::new(caps(), Durability::Machine);
+        let outcome = registry::open_named("fs", &Endpoint::path(d.path()), &machine);
+        eprintln!(
+            "plain durability: fs at Machine class opens: {}",
+            outcome.is_ok()
+        );
+        let durable = registry::open_named("fs-durable", &Endpoint::path(d.path()), &machine);
+        eprintln!(
+            "plain durability: fs-durable at Machine class opens: {}",
+            durable.is_ok()
+        );
+        assert!(
+            durable.is_ok(),
+            "fs-durable is the store that declares the Machine class"
+        );
+    }
+
+    /// Open point (d): the head is the highest `rec/` key, found by listing in pages of 1000. The page
+    /// boundaries are where an off-by-one would hide; the cost is one list call per 1000 records.
+    #[test]
+    fn the_head_is_found_across_listing_page_boundaries() {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        let mut head = None;
+        let mut elapsed = vec![];
+        for n in 1..=2001u64 {
+            let r = t.emit_after(head, ev(n, "x")).unwrap();
+            head = Some(r.seq);
+            if matches!(n, 999 | 1000 | 1001 | 2000 | 2001) {
+                let start = std::time::Instant::now();
+                assert_eq!(t.head_seq().unwrap(), Some(n - 1), "after {n} records");
+                elapsed.push((n, start.elapsed()));
+            }
+        }
+        eprintln!("plain head listing cost: {elapsed:?}");
+        t.verify_all().unwrap();
+    }
+
     #[test]
     fn child_plain_writer() {
         let (Some(dir), Ok(id)) = (std::env::var_os(DIR), std::env::var(ID)) else {

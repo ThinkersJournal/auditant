@@ -15,25 +15,35 @@ pub const GENESIS: &str = "00000000000000000000000000000000000000000000000000000
 /// One stored record. `hash` covers every other field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
+    /// Position in the trail, from 0.
     pub seq: u64,
+    /// UTC RFC 3339 (`...Z`) time the caller gave the event.
     pub time: String,
+    /// The caller's schema name for the body.
     pub schema: String,
     /// Which fingerprint key was in force (DESIGN section 3); covered by `hash`. Absent when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_id: Option<String>,
+    /// The previous record's `hash` ([`GENESIS`] for record 0).
     pub prev: String,
+    /// The hash algorithm that produced `hash`.
     pub alg: String,
+    /// The event body (canonical JSON).
     pub body: Value,
+    /// The hash of every other field.
     pub hash: String,
 }
 
 /// What a caller supplies; `seq`, `prev`, `alg` and `hash` are filled in by the trail.
 #[derive(Debug, Clone)]
 pub struct Event {
+    /// UTC RFC 3339 (`...Z`) time of the event.
     pub time: String,
+    /// The caller's schema name for the body.
     pub schema: String,
     /// The fingerprint key id, if any; stored in the record envelope, not the body.
     pub key_id: Option<String>,
+    /// The event body.
     pub body: Value,
 }
 
@@ -58,34 +68,76 @@ pub struct Event {
 #[non_exhaustive]
 pub enum Error {
     /// A record's stored hash is not the hash of its contents (it was edited).
-    HashMismatch { seq: u64 },
+    HashMismatch {
+        /// The record whose stored hash is wrong.
+        seq: u64,
+    },
     /// A record's `prev` is not the previous record's hash (reordered or deleted).
-    BrokenLink { seq: u64 },
+    BrokenLink {
+        /// The record whose `prev` does not match.
+        seq: u64,
+    },
     /// A record's `seq` is not the expected one.
-    BadSeq { seq: u64, expected: u64 },
+    BadSeq {
+        /// The `seq` the record carries.
+        seq: u64,
+        /// The `seq` it should carry at that position.
+        expected: u64,
+    },
     /// The record names a hash algorithm this build does not know.
-    UnknownAlg { seq: u64, alg: String },
+    UnknownAlg {
+        /// The record that names the algorithm.
+        seq: u64,
+        /// The algorithm name it gives.
+        alg: String,
+    },
     /// `time` is not UTC RFC 3339 of the form `YYYY-MM-DDTHH:MM:SS[.f+]Z`.
-    BadTime { seq: u64 },
+    BadTime {
+        /// The record whose `time` is malformed.
+        seq: u64,
+    },
     /// `seq` exceeds 2^53 - 1, past which canonical JSON numbers are not exact.
-    SeqTooLarge { seq: u64 },
+    SeqTooLarge {
+        /// The offending `seq`.
+        seq: u64,
+    },
     /// A checkpoint's signature does not verify under the key given (or is malformed).
     BadSignature,
     /// The trail is shorter than a checkpoint says it was: records were removed from the end (T3).
-    Truncated { checkpoint_seq: u64, trail_len: u64 },
+    Truncated {
+        /// The `seq` the checkpoint covers.
+        checkpoint_seq: u64,
+        /// How many records the trail has.
+        trail_len: u64,
+    },
     /// The trail's record at the checkpoint's `seq` has a different hash: the trail was rewritten (T4).
-    CheckpointMismatch { seq: u64 },
+    CheckpointMismatch {
+        /// The record that differs from the checkpoint.
+        seq: u64,
+    },
     /// The body holds an integer outside -(2^53 - 1)..=(2^53 - 1). Canonical JSON would round it, so
     /// two different values would share one hash. Store such values as strings.
-    UnsafeInteger { seq: u64 },
+    UnsafeInteger {
+        /// The record whose body holds the integer.
+        seq: u64,
+    },
     /// The record could not be canonicalised.
     Canonical(String),
     /// Another writer appended first (the single-writer guard refused this append).
-    Conflict { seq: u64 },
+    Conflict {
+        /// The sequence number the append wanted.
+        seq: u64,
+    },
     /// A fencing token below the trail's stored epoch: the writer lost its lease. Nothing was
-    /// written. `seq` is the sequence number the append wanted, `token` the one presented and
-    /// `epoch` the highest the trail has accepted.
-    StaleToken { seq: u64, token: u64, epoch: u64 },
+    /// written.
+    StaleToken {
+        /// The sequence number the append wanted.
+        seq: u64,
+        /// The fencing token presented.
+        token: u64,
+        /// The highest token the trail has accepted.
+        epoch: u64,
+    },
     /// Stored data is not what the trail wrote.
     Corrupt(String),
     /// The backing store failed.
@@ -277,10 +329,12 @@ pub fn verify_segment(
 /// An in-memory trail: a test double for the real store (SQLite via PersistAnt, next step).
 #[derive(Debug, Default)]
 pub struct MemTrail {
+    /// The records so far, in order.
     pub records: Vec<Record>,
 }
 
 impl MemTrail {
+    /// Append an event and return the stored record.
     pub fn emit(&mut self, ev: Event) -> Result<&Record, Error> {
         let r = next_record(self.records.last(), ev)?;
         self.records.push(r);

@@ -17,6 +17,10 @@ fn key(seq: u64) -> String {
     format!("rec/{seq:020}")
 }
 
+fn ck_key(seq: u64) -> String {
+    format!("ck/{seq:020}")
+}
+
 fn store_err(e: impl std::fmt::Display) -> Error {
     Error::Store(e.to_string())
 }
@@ -54,14 +58,14 @@ impl PlainTrail {
         self.kv.blob().expect("opened with blob needs")
     }
 
-    /// The highest sequence number present, or `None` for an empty trail.
-    pub(crate) fn head_seq(&self) -> Result<Option<u64>, Error> {
-        self.lists.set(self.lists.get() + 1);
+    /// The highest sequence number among the keys under `prefix` (`rec/` or `ck/`), listed in
+    /// pages of 1000; `None` when there are none.
+    fn highest_under(&self, prefix: &str) -> Result<Option<u64>, Error> {
         let (mut after, mut last) = (None::<String>, None::<String>);
         loop {
             let page = self
                 .blob()
-                .list("rec/", after.as_deref(), 1000)
+                .list(prefix, after.as_deref(), 1000)
                 .map_err(store_err)?;
             if let Some(e) = page.entries.last() {
                 last = Some(e.key.clone());
@@ -72,11 +76,17 @@ impl PlainTrail {
             }
         }
         last.map(|k| {
-            k.strip_prefix("rec/")
+            k.strip_prefix(prefix)
                 .and_then(|n| n.parse().ok())
                 .ok_or_else(|| Error::Corrupt(format!("unexpected key {k:?}")))
         })
         .transpose()
+    }
+
+    /// The highest sequence number present, or `None` for an empty trail.
+    pub(crate) fn head_seq(&self) -> Result<Option<u64>, Error> {
+        self.lists.set(self.lists.get() + 1);
+        self.highest_under("rec/")
     }
 
     pub(crate) fn record(&self, seq: u64) -> Result<Option<Record>, Error> {
@@ -135,19 +145,47 @@ impl PlainTrail {
         Err(last.expect("the loop ran"))
     }
 
-    /// Store a checkpoint at `ck/<seq>`; an existing row is never replaced.
-    pub(crate) fn write_checkpoint(&self, _cp: &Checkpoint) -> Result<(), Error> {
-        todo!("ck rows")
+    /// Store a checkpoint at `ck/<seq>`. A row is write-once: the same checkpoint again is `Ok`,
+    /// a different one for that `seq` is `Conflict` and the stored row stays.
+    pub(crate) fn write_checkpoint(&self, cp: &Checkpoint) -> Result<(), Error> {
+        let bytes = serde_json::to_vec(cp).map_err(store_err)?;
+        if self
+            .blob()
+            .create_exclusive(&ck_key(cp.seq), bytes)
+            .map_err(store_err)?
+        {
+            return Ok(());
+        }
+        match self.checkpoint(cp.seq)? {
+            Some(stored) if stored == *cp => Ok(()),
+            _ => Err(Error::Conflict { seq: cp.seq }),
+        }
     }
 
     /// The checkpoint stored for `seq`, if any.
-    pub(crate) fn checkpoint(&self, _seq: u64) -> Result<Option<Checkpoint>, Error> {
-        todo!("ck rows")
+    pub(crate) fn checkpoint(&self, seq: u64) -> Result<Option<Checkpoint>, Error> {
+        match self.blob().read(&ck_key(seq)).map_err(store_err)? {
+            None => Ok(None),
+            Some(b) => {
+                let cp: Checkpoint =
+                    serde_json::from_slice(&b).map_err(|e| Error::Corrupt(e.to_string()))?;
+                if cp.seq != seq {
+                    return Err(Error::Corrupt(format!(
+                        "checkpoint stored at {seq} says seq {}",
+                        cp.seq
+                    )));
+                }
+                Ok(Some(cp))
+            }
+        }
     }
 
     /// The checkpoint with the highest `seq`, found by listing `ck/`.
     pub(crate) fn latest_checkpoint(&self) -> Result<Option<Checkpoint>, Error> {
-        todo!("ck rows")
+        match self.highest_under("ck/")? {
+            None => Ok(None),
+            Some(seq) => self.checkpoint(seq),
+        }
     }
 
     pub(crate) fn verify_all(&self) -> Result<Option<String>, Error> {

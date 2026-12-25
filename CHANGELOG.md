@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2 - 2026-12-25 (allocated by pm-assist; tests, docs and dependency floors, not breaking)
 
 - Requires redactant 0.1.25 or newer.
 

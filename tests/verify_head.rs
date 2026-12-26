@@ -4,7 +4,7 @@
 use auditant::*;
 use serde_json::json;
 
-const INTACT_HEAD: &str = "9701868c26ff599415d78ebc7da6fa32cfcf1529eaa924338b58ded7753da49b";
+const INTACT_HEAD: &str = "f77db15c6e43d8ef7a16b84f078c50ae9509200a2cb7b894a5b111a01056eaf4";
 
 fn ev(n: u64, tag: &str) -> Event {
     Event {

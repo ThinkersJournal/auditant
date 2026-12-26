@@ -94,6 +94,7 @@ impl SqliteTrail {
                 cap("kv.get"),
                 cap("kv.put_if_absent"),
                 cap("kv.compare_and_swap"),
+                cap("kv.delete"),
             ],
             Durability::Process,
         );
@@ -276,6 +277,10 @@ impl SqliteTrail {
         self.settle(moved, &orphan)
     }
 
+    fn anchor_key(&self) -> String {
+        format!("{}anchor", self.ns)
+    }
+
     fn ck_key(&self, seq: u64) -> String {
         format!("{}ck/{seq:020}", self.ns)
     }
@@ -396,6 +401,9 @@ impl SqliteTrail {
 
     /// Read every record in order and verify the whole trail; returns the head hash.
     pub fn verify_all(&self) -> Result<Option<String>, Error> {
+        if let Some(a) = self.anchor()? {
+            return Err(Error::Pruned { anchor_seq: a.seq });
+        }
         let mut records = Vec::new();
         let mut seq = 0;
         while let Some(r) = self.record(seq)? {
@@ -422,20 +430,111 @@ impl SqliteTrail {
     /// matches, keeping `cp` as the trail's anchor; returns how many records were removed. The
     /// head record stays, so `cp.seq` must be below it. A later prune must go further than the
     /// anchor. Verify afterwards with [`verify_anchored`](Self::verify_anchored).
-    pub fn prune(&self, _cp: &Checkpoint, _key: &crate::VerifyingKey) -> Result<u64, Error> {
-        todo!("row 19")
+    pub fn prune(&self, cp: &Checkpoint, key: &crate::VerifyingKey) -> Result<u64, Error> {
+        cp.check_signature(key)?;
+        let anchor = self.anchor()?;
+        if let Some(a) = &anchor
+            && cp.seq <= a.seq
+        {
+            return Err(Error::Pruned { anchor_seq: a.seq });
+        }
+        let head = self
+            .head()?
+            .ok_or_else(|| Error::Corrupt("an empty trail has nothing to prune".into()))?;
+        if cp.seq >= head.seq {
+            return Err(Error::Truncated {
+                checkpoint_seq: cp.seq,
+                trail_len: head.seq,
+            });
+        }
+        // The records from the current start up to the checkpoint must be intact and end at it.
+        let (first, prev) = match &anchor {
+            Some(a) => (a.seq + 1, a.hash.clone()),
+            None => (0, crate::chain::GENESIS.to_string()),
+        };
+        let records = self.read_range(first, cp.seq)?;
+        let at = crate::chain::verify_segment(&records, first, &prev)?;
+        if at.as_deref() != Some(cp.hash.as_str()) {
+            return Err(Error::CheckpointMismatch { seq: cp.seq });
+        }
+        // Anchor first, records second: a crash in between leaves records the anchor already covers.
+        self.store_anchor(anchor.as_ref(), cp)?;
+        for seq in first..=cp.seq {
+            self.kv.delete(&self.rec_key(seq)).map_err(store_err)?;
+        }
+        Ok(cp.seq + 1 - first)
     }
 
     /// The signed checkpoint the trail was pruned up to, if it has been pruned.
     pub fn anchor(&self) -> Result<Option<Checkpoint>, Error> {
-        todo!("row 19")
+        match self.kv.get(&self.anchor_key()).map_err(store_err)? {
+            None => Ok(None),
+            Some(b) => serde_json::from_slice(&b)
+                .map(Some)
+                .map_err(|e| Error::Corrupt(e.to_string())),
+        }
+    }
+
+    fn store_anchor(&self, old: Option<&Checkpoint>, new: &Checkpoint) -> Result<(), Error> {
+        let bytes = serde_json::to_vec(new).map_err(store_err)?;
+        let ok = match old {
+            None => self
+                .kv
+                .put_if_absent(&self.anchor_key(), bytes, None)
+                .map_err(store_err)?,
+            Some(o) => {
+                let old = serde_json::to_vec(o).map_err(store_err)?;
+                self.kv
+                    .compare_and_swap(&self.anchor_key(), &old, bytes, None)
+                    .map_err(store_err)?
+            }
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(Error::Conflict { seq: new.seq })
+        }
+    }
+
+    /// Records `first..=last`, each of which must exist.
+    fn read_range(&self, first: u64, last: u64) -> Result<Vec<Record>, Error> {
+        (first..=last)
+            .map(|seq| {
+                self.record(seq)?
+                    .ok_or_else(|| Error::Corrupt(format!("record {seq} is missing")))
+            })
+            .collect()
     }
 
     /// Verify the trail from its anchor (or from the start when it was never pruned) under `key`;
     /// returns the head hash. Checks the anchor's signature, that every remaining record chains
     /// from it, and that nothing is missing before the head.
-    pub fn verify_anchored(&self, _key: &crate::VerifyingKey) -> Result<Option<String>, Error> {
-        todo!("row 19")
+    pub fn verify_anchored(&self, key: &crate::VerifyingKey) -> Result<Option<String>, Error> {
+        let anchor = self.anchor()?;
+        let head = self.head()?;
+        let (first, prev) = match &anchor {
+            Some(a) => {
+                a.check_signature(key)?;
+                (a.seq + 1, a.hash.clone())
+            }
+            None => (0, crate::chain::GENESIS.to_string()),
+        };
+        let Some(head) = head else {
+            return match anchor {
+                None => Ok(None),
+                Some(_) => Err(Error::Corrupt("an anchor but no head".into())),
+            };
+        };
+        if head.seq + 1 < first {
+            return Err(Error::Corrupt("the head is below the anchor".into()));
+        }
+        let records = if head.seq + 1 == first {
+            Vec::new()
+        } else {
+            self.read_range(first, head.seq)?
+        };
+        let end = crate::chain::verify_segment(&records, first, &prev)?;
+        Ok(end.or(anchor.map(|a| a.hash)))
     }
 
     /// Test and diagnostic access: write a raw value (used by the negative-control tests).

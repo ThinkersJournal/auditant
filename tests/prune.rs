@@ -192,7 +192,7 @@ fn a_missing_anchor_fails_verification() {
 }
 
 #[test]
-fn records_removed_with_no_anchor_are_not_an_empty_trail() {
+fn records_missing_before_the_head_with_no_anchor_fail_verification() {
     let d = tempfile::tempdir().unwrap();
     let t = trail_at(d.path(), 6);
     for seq in 0..=2 {

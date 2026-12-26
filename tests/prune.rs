@@ -5,7 +5,7 @@ use auditant::*;
 use serde_json::json;
 use std::path::Path;
 
-const GOLDEN_HEAD: &str = "TBD";
+const GOLDEN_HEAD: &str = "9701868c26ff599415d78ebc7da6fa32cfcf1529eaa924338b58ded7753da49b";
 
 fn key() -> (SigningKey, VerifyingKey) {
     let k = SigningKey::from_bytes(&[7u8; 32]);

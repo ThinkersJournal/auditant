@@ -418,6 +418,26 @@ impl SqliteTrail {
         crate::export::Segment::new(records)
     }
 
+    /// Remove records `..=cp.seq` once `cp` is a checkpoint signed under `key` that this trail
+    /// matches, keeping `cp` as the trail's anchor; returns how many records were removed. The
+    /// head record stays, so `cp.seq` must be below it. A later prune must go further than the
+    /// anchor. Verify afterwards with [`verify_anchored`](Self::verify_anchored).
+    pub fn prune(&self, _cp: &Checkpoint, _key: &crate::VerifyingKey) -> Result<u64, Error> {
+        todo!("row 19")
+    }
+
+    /// The signed checkpoint the trail was pruned up to, if it has been pruned.
+    pub fn anchor(&self) -> Result<Option<Checkpoint>, Error> {
+        todo!("row 19")
+    }
+
+    /// Verify the trail from its anchor (or from the start when it was never pruned) under `key`;
+    /// returns the head hash. Checks the anchor's signature, that every remaining record chains
+    /// from it, and that nothing is missing before the head.
+    pub fn verify_anchored(&self, _key: &crate::VerifyingKey) -> Result<Option<String>, Error> {
+        todo!("row 19")
+    }
+
     /// Test and diagnostic access: write a raw value (used by the negative-control tests).
     #[doc(hidden)]
     pub fn raw(&self) -> &KvHandle {

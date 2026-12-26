@@ -60,7 +60,8 @@ pub struct Event {
 ///         | Error::UnknownAlg { .. } | Error::BadTime { .. } | Error::SeqTooLarge { .. }
 ///         | Error::BadSignature | Error::Truncated { .. } | Error::CheckpointMismatch { .. }
 ///         | Error::UnsafeInteger { .. } | Error::Canonical(_) | Error::Conflict { .. }
-///         | Error::StaleToken { .. } | Error::Corrupt(_) | Error::Store(_) => 0,
+///         | Error::StaleToken { .. } | Error::Pruned { .. } | Error::Corrupt(_)
+///         | Error::Store(_) => 0,
 ///     }
 /// }
 /// ```
@@ -114,6 +115,13 @@ pub enum Error {
     CheckpointMismatch {
         /// The record that differs from the checkpoint.
         seq: u64,
+    },
+    /// The trail has been pruned up to a signed anchor at `anchor_seq`, so the request cannot be answered
+    /// as asked: [`SqliteTrail::verify_all`](crate::SqliteTrail::verify_all) needs the key to check the
+    /// anchor (use `verify_anchored`), and a prune below the anchor is refused.
+    Pruned {
+        /// The `seq` of the stored anchor.
+        anchor_seq: u64,
     },
     /// The body holds an integer outside -(2^53 - 1)..=(2^53 - 1). Canonical JSON would round it, so
     /// two different values would share one hash. Store such values as strings.
@@ -176,6 +184,10 @@ impl std::fmt::Display for Error {
             Error::StaleToken { seq, token, epoch } => write!(
                 f,
                 "append of record {seq} refused: fencing token {token} is below the trail's epoch {epoch}"
+            ),
+            Error::Pruned { anchor_seq } => write!(
+                f,
+                "the trail is pruned up to the anchor at seq {anchor_seq}"
             ),
             Error::Corrupt(e) => write!(f, "corrupt store: {e}"),
             Error::Store(e) => write!(f, "store error: {e}"),

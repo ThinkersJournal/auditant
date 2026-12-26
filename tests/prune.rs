@@ -295,3 +295,19 @@ fn a_record_removed_from_the_end_of_a_pruned_trail_is_found() {
         Err(Error::Corrupt(_))
     ));
 }
+
+#[test]
+fn prune_checks_the_chain_below_the_checkpoint_and_removes_nothing_if_it_is_damaged() {
+    let d = tempfile::tempdir().unwrap();
+    let t = trail_at(d.path(), 10);
+    let cp = cp_at(&t, 5, &key().0);
+    let mut r2 = t.export_segment(2, 2).unwrap().records.remove(0);
+    r2.body = json!({"n": "edited"});
+    t.raw().delete(&rec_key(2)).unwrap();
+    t.raw()
+        .put_if_absent(&rec_key(2), serde_json::to_vec(&r2).unwrap(), None)
+        .unwrap();
+    assert_eq!(t.prune(&cp, &key().1), Err(Error::HashMismatch { seq: 2 }));
+    assert!(present(&t, 0));
+    assert_eq!(t.anchor().unwrap(), None);
+}

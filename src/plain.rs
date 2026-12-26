@@ -7,6 +7,7 @@
 //! key; a record either exists or does not, so there is no crash orphan to adopt.
 
 use crate::chain::{Error, Event, Record, next_record, verify};
+use crate::checkpoint::Checkpoint;
 use persistant::blocking::registry::{self, BlobHandle, KvHandle};
 use persistant::capability::{CapabilityId, choose::Durability, provider::ProviderNeeds};
 use persistant::registry::Endpoint;
@@ -16,12 +17,20 @@ fn key(seq: u64) -> String {
     format!("rec/{seq:020}")
 }
 
+fn ck_key(seq: u64) -> String {
+    format!("ck/{seq:020}")
+}
+
 fn store_err(e: impl std::fmt::Display) -> Error {
     Error::Store(e.to_string())
 }
 
 pub(crate) struct PlainTrail {
     kv: KvHandle,
+    lists: std::cell::Cell<u64>,
+    /// The head this handle last saw (`None`: not looked up yet). It is only a hint: a create that
+    /// loses the race is how a stale one is noticed, and the trail is listed again then.
+    hint: std::cell::Cell<Option<Option<u64>>>,
 }
 
 impl PlainTrail {
@@ -32,20 +41,31 @@ impl PlainTrail {
             .collect();
         let needs = ProviderNeeds::new(caps, Durability::Volatile);
         let kv = registry::open_named("fs", &Endpoint::path(dir), &needs).map_err(store_err)?;
-        Ok(PlainTrail { kv })
+        Ok(PlainTrail {
+            kv,
+            lists: std::cell::Cell::new(0),
+            hint: std::cell::Cell::new(None),
+        })
+    }
+
+    /// How many times the trail has listed `rec/` to find its head.
+    #[cfg(test)]
+    pub(crate) fn list_runs(&self) -> u64 {
+        self.lists.get()
     }
 
     fn blob(&self) -> BlobHandle<'_> {
         self.kv.blob().expect("opened with blob needs")
     }
 
-    /// The highest sequence number present, or `None` for an empty trail.
-    pub(crate) fn head_seq(&self) -> Result<Option<u64>, Error> {
+    /// The highest sequence number among the keys under `prefix` (`rec/` or `ck/`), listed in
+    /// pages of 1000; `None` when there are none.
+    fn highest_under(&self, prefix: &str) -> Result<Option<u64>, Error> {
         let (mut after, mut last) = (None::<String>, None::<String>);
         loop {
             let page = self
                 .blob()
-                .list("rec/", after.as_deref(), 1000)
+                .list(prefix, after.as_deref(), 1000)
                 .map_err(store_err)?;
             if let Some(e) = page.entries.last() {
                 last = Some(e.key.clone());
@@ -56,11 +76,17 @@ impl PlainTrail {
             }
         }
         last.map(|k| {
-            k.strip_prefix("rec/")
+            k.strip_prefix(prefix)
                 .and_then(|n| n.parse().ok())
                 .ok_or_else(|| Error::Corrupt(format!("unexpected key {k:?}")))
         })
         .transpose()
+    }
+
+    /// The highest sequence number present, or `None` for an empty trail.
+    pub(crate) fn head_seq(&self) -> Result<Option<u64>, Error> {
+        self.lists.set(self.lists.get() + 1);
+        self.highest_under("rec/")
     }
 
     pub(crate) fn record(&self, seq: u64) -> Result<Option<Record>, Error> {
@@ -95,8 +121,71 @@ impl PlainTrail {
         }
     }
 
+    /// Append after the head this handle last saw, listing the trail only for the first append and
+    /// after losing a race (another handle wrote since): the hint can be behind, never trusted.
     pub(crate) fn emit(&self, ev: Event) -> Result<Record, Error> {
-        self.emit_after(self.head_seq()?, ev)
+        let mut last = None;
+        for _ in 0..8 {
+            let head = match self.hint.get() {
+                Some(h) => h,
+                None => self.head_seq()?,
+            };
+            match self.emit_after(head, ev.clone()) {
+                Ok(r) => {
+                    self.hint.set(Some(Some(r.seq)));
+                    return Ok(r);
+                }
+                Err(e @ (Error::Conflict { .. } | Error::Corrupt(_))) => {
+                    self.hint.set(None); // look again
+                    last = Some(e);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last.expect("the loop ran"))
+    }
+
+    /// Store a checkpoint at `ck/<seq>`. A row is write-once: the same checkpoint again is `Ok`,
+    /// a different one for that `seq` is `Conflict` and the stored row stays.
+    pub(crate) fn write_checkpoint(&self, cp: &Checkpoint) -> Result<(), Error> {
+        let bytes = serde_json::to_vec(cp).map_err(store_err)?;
+        if self
+            .blob()
+            .create_exclusive(&ck_key(cp.seq), bytes)
+            .map_err(store_err)?
+        {
+            return Ok(());
+        }
+        match self.checkpoint(cp.seq)? {
+            Some(stored) if stored == *cp => Ok(()),
+            _ => Err(Error::Conflict { seq: cp.seq }),
+        }
+    }
+
+    /// The checkpoint stored for `seq`, if any.
+    pub(crate) fn checkpoint(&self, seq: u64) -> Result<Option<Checkpoint>, Error> {
+        match self.blob().read(&ck_key(seq)).map_err(store_err)? {
+            None => Ok(None),
+            Some(b) => {
+                let cp: Checkpoint =
+                    serde_json::from_slice(&b).map_err(|e| Error::Corrupt(e.to_string()))?;
+                if cp.seq != seq {
+                    return Err(Error::Corrupt(format!(
+                        "checkpoint stored at {seq} says seq {}",
+                        cp.seq
+                    )));
+                }
+                Ok(Some(cp))
+            }
+        }
+    }
+
+    /// The checkpoint with the highest `seq`, found by listing `ck/`.
+    pub(crate) fn latest_checkpoint(&self) -> Result<Option<Checkpoint>, Error> {
+        match self.highest_under("ck/")? {
+            None => Ok(None),
+            Some(seq) => self.checkpoint(seq),
+        }
     }
 
     pub(crate) fn verify_all(&self) -> Result<Option<String>, Error> {
@@ -111,6 +200,7 @@ impl PlainTrail {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{SigningKey, VerifyingKey};
     use serde_json::json;
     use std::collections::BTreeSet;
     use std::process::Command;
@@ -126,6 +216,170 @@ mod tests {
             key_id: None,
             body: json!({"writer": who, "n": n}),
         }
+    }
+
+    fn signer() -> (SigningKey, VerifyingKey) {
+        let k = SigningKey::from_bytes(&[7u8; 32]);
+        let v = k.verifying_key();
+        (k, v)
+    }
+
+    fn cp_at(t: &PlainTrail, seq: u64) -> Checkpoint {
+        let r = t.record(seq).unwrap().unwrap();
+        Checkpoint::sign(&r, "2026-12-25T00:00:00Z", &signer().0).unwrap()
+    }
+
+    fn trail_of(n: u64) -> (tempfile::TempDir, PlainTrail) {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        for i in 0..n {
+            t.emit(ev(i, "x")).unwrap();
+        }
+        (d, t)
+    }
+
+    fn ck_path(d: &Path, seq: u64) -> std::path::PathBuf {
+        d.join("ck").join(format!("{seq:020}"))
+    }
+
+    #[test]
+    fn a_written_checkpoint_reads_back_equal() {
+        let (_d, t) = trail_of(4);
+        let cp = cp_at(&t, 3);
+        t.write_checkpoint(&cp).unwrap();
+        assert_eq!(t.checkpoint(3).unwrap(), Some(cp));
+    }
+
+    #[test]
+    fn no_checkpoint_reads_as_none_and_the_latest_of_an_empty_trail_is_none() {
+        let (_d, t) = trail_of(2);
+        assert_eq!(t.checkpoint(1).unwrap(), None);
+        assert_eq!(t.latest_checkpoint().unwrap(), None);
+        let (_e, empty) = trail_of(0);
+        assert_eq!(empty.latest_checkpoint().unwrap(), None);
+    }
+
+    #[test]
+    fn the_latest_is_the_highest_seq_not_the_last_written() {
+        let (_d, t) = trail_of(12);
+        for seq in [9, 11, 2, 10] {
+            t.write_checkpoint(&cp_at(&t, seq)).unwrap();
+        }
+        // 9 sorts after 10 and 11 unless the key is zero-padded.
+        assert_eq!(t.latest_checkpoint().unwrap().unwrap().seq, 11);
+    }
+
+    #[test]
+    fn a_second_different_checkpoint_for_one_seq_conflicts_and_keeps_the_first() {
+        let (_d, t) = trail_of(3);
+        let first = cp_at(&t, 2);
+        let other = Checkpoint::sign(
+            &t.record(2).unwrap().unwrap(),
+            "2026-12-25T00:00:01Z",
+            &signer().0,
+        )
+        .unwrap();
+        t.write_checkpoint(&first).unwrap();
+        assert_eq!(t.write_checkpoint(&other), Err(Error::Conflict { seq: 2 }));
+        assert_eq!(t.checkpoint(2).unwrap(), Some(first));
+    }
+
+    #[test]
+    fn the_same_checkpoint_written_twice_is_ok() {
+        let (_d, t) = trail_of(3);
+        let cp = cp_at(&t, 2);
+        t.write_checkpoint(&cp).unwrap();
+        t.write_checkpoint(&cp).unwrap();
+        assert_eq!(t.checkpoint(2).unwrap(), Some(cp));
+    }
+
+    #[test]
+    fn a_row_stored_under_another_seq_is_corrupt() {
+        let (d, t) = trail_of(8);
+        t.write_checkpoint(&cp_at(&t, 3)).unwrap();
+        std::fs::write(
+            ck_path(d.path(), 3),
+            serde_json::to_vec(&cp_at(&t, 7)).unwrap(),
+        )
+        .unwrap();
+        assert!(matches!(t.checkpoint(3), Err(Error::Corrupt(_))));
+    }
+
+    #[test]
+    fn checkpoints_do_not_change_the_record_head_or_make_the_trail_list_again() {
+        let (_d, t) = trail_of(5);
+        let (head, lists) = (t.head_seq().unwrap(), t.list_runs());
+        for seq in 0..5 {
+            t.write_checkpoint(&cp_at(&t, seq)).unwrap();
+        }
+        assert_eq!(t.list_runs(), lists, "writing rows never lists the trail");
+        assert_eq!(t.head_seq().unwrap(), head);
+        assert_eq!(
+            t.verify_all().unwrap(),
+            t.record(4).unwrap().map(|r| r.hash)
+        );
+    }
+
+    #[test]
+    fn a_checkpointed_plain_trail_verifies_against_the_checkpoint() {
+        let (_d, t) = trail_of(6);
+        t.write_checkpoint(&cp_at(&t, 3)).unwrap();
+        let cp = t.latest_checkpoint().unwrap().unwrap();
+        let records: Vec<_> = (0..6).map(|i| t.record(i).unwrap().unwrap()).collect();
+        assert_eq!(
+            cp.verify_trail(&records, &signer().1).unwrap(),
+            Some(records[5].hash.clone())
+        );
+    }
+
+    #[test]
+    fn a_tampered_checkpoint_row_fails_its_signature_check() {
+        let (d, t) = trail_of(4);
+        t.write_checkpoint(&cp_at(&t, 3)).unwrap();
+        let mut cp = t.checkpoint(3).unwrap().unwrap();
+        let flipped = if cp.sig.starts_with('0') { "1" } else { "0" };
+        cp.sig.replace_range(0..1, flipped);
+        std::fs::write(ck_path(d.path(), 3), serde_json::to_vec(&cp).unwrap()).unwrap();
+        let read = t.checkpoint(3).unwrap().unwrap();
+        assert_eq!(read.check_signature(&signer().1), Err(Error::BadSignature));
+    }
+
+    #[test]
+    fn appends_after_the_first_do_not_list_the_trail_again() {
+        let d = tempfile::tempdir().unwrap();
+        let t = PlainTrail::open(d.path()).unwrap();
+        for i in 0..6 {
+            assert_eq!(t.emit(ev(i, "x")).unwrap().seq, i);
+        }
+        assert_eq!(
+            t.list_runs(),
+            1,
+            "one listing to find the head, then the hint"
+        );
+        assert_eq!(
+            t.verify_all().unwrap(),
+            t.record(5).unwrap().map(|r| r.hash)
+        );
+    }
+
+    #[test]
+    fn a_stale_hint_loses_no_record() {
+        let d = tempfile::tempdir().unwrap();
+        let a = PlainTrail::open(d.path()).unwrap();
+        let b = PlainTrail::open(d.path()).unwrap();
+        assert_eq!(a.emit(ev(0, "a")).unwrap().seq, 0);
+        // b writes three records; a's hint still says the head is 0.
+        for i in 1..4 {
+            assert_eq!(b.emit(ev(i, "b")).unwrap().seq, i);
+        }
+        // a's next append is not lost and does not overwrite: it lands after b's records.
+        assert_eq!(a.emit(ev(4, "a")).unwrap().seq, 4);
+        assert_eq!(a.emit(ev(5, "a")).unwrap().seq, 5);
+        assert!(a.verify_all().unwrap().is_some());
+        let who: Vec<_> = (0..6)
+            .map(|i| a.record(i).unwrap().unwrap().body["writer"].clone())
+            .collect();
+        assert_eq!(who, ["a", "b", "b", "b", "a", "a"]);
     }
 
     #[test]

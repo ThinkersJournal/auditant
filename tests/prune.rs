@@ -250,12 +250,9 @@ fn an_older_valid_anchor_put_back_fails_because_the_records_below_it_are_gone() 
     let older = cp_at(&t, 3, &key().0); // signed, genuine
     t.prune(&cp_at(&t, 5, &key().0), &key().1).unwrap();
     replace_anchor(&t, &older);
-    assert_eq!(
-        t.verify_anchored(&key().1),
-        Err(Error::BadSeq {
-            seq: 6,
-            expected: 4
-        })
+    assert!(
+        matches!(t.verify_anchored(&key().1), Err(Error::Corrupt(m)) if m.contains("record 4")),
+        "the records between the older anchor and the first remaining one are gone"
     );
 }
 

@@ -142,6 +142,17 @@ fn a_checkpoint_at_or_past_the_head_is_refused_and_nothing_is_removed() {
         t.prune(&at_head, &key().1),
         Err(Error::Truncated { .. })
     ));
+    // past the head: a validly signed checkpoint for a record this trail does not have
+    let d2 = tempfile::tempdir().unwrap();
+    let longer = trail_at(d2.path(), 13);
+    let past_head = cp_at(&longer, 12, &key().0);
+    assert!(matches!(
+        t.prune(&past_head, &key().1),
+        Err(Error::Truncated {
+            checkpoint_seq: 12,
+            trail_len: 9
+        })
+    ));
     assert!(present(&t, 0));
     assert_eq!(t.anchor().unwrap(), None);
 }

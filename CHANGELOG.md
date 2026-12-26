@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New: `SqliteTrail::prune(&checkpoint, &verifying_key)` removes the records up to a signed checkpoint and stores that checkpoint as the trail's anchor; `anchor()` returns it and `verify_anchored(&verifying_key)` verifies the remaining records from it to the head. `verify_all` on a pruned trail returns the new `Error::Pruned { anchor_seq }`; on a trail that was never pruned it gives the result it always gave.
+
 ## 0.7.3 - 2026-12-26 (allocated by pm-assist; tests and docs, not breaking)
 
 - Plain-file trail tests, mutation record and open-rows update; no API change.

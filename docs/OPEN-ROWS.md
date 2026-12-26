@@ -61,6 +61,8 @@ Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Row 11 (the fenci
 
 **Open.** Where the anchor lives (a record in the store, or beside the trail), whether the prune call takes the checkpoint or finds the latest one, and the version consequence (a new public method on the store, new behaviour for `verify_all`: the gate decides whether that is Breaking).
 
+**Closed (2026-12-26, built on `lane-prune`).** Where the anchor lives: beside the trail under its own key (`anchor`), written with `put_if_absent` the first time and `compare_and_swap` after. Whether prune takes the checkpoint: it takes it explicitly, and refuses one whose signature, chain or seq does not fit. Version consequence: additive methods (`prune`, `anchor`, `verify_anchored`) plus one new `Error` variant (`Pruned`, `Error` is `#[non_exhaustive]`); `verify_all` on a never-pruned trail is pinned to its earlier result by a golden head hash in `tests/prune.rs`. Known-bad cases are named tests in the same file: a wrong checkpoint, a checkpoint signed by another key, a checkpoint at or past the head, a missing anchor, an anchor with an edited hash, an anchor signed by another key, an older anchor put back, an edited first remaining record, and a record removed from the end.
+
 ## ROADMAP row 12: the plain-file trail
 
 **Blocker.** The single-writer guard needs `kv.compare_and_swap`; PersistAnt's plain-file store (`fs`) is a blob store and refuses it. Owner: the persistant lane (blob compare-and-swap). No [ASK] sent, because no consumer has asked.

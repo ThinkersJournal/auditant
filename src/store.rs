@@ -555,6 +555,14 @@ impl SqliteTrail {
             self.read_range(first, head.seq)?
         };
         let end = crate::chain::verify_segment(&records, first, &prev)?;
+        if let Some(r) = records.last()
+            && r.hash != head.hash
+        {
+            return Err(Error::Corrupt(format!(
+                "record {} does not match the head's hash",
+                head.seq
+            )));
+        }
         Ok(end.or(anchor.map(|a| a.hash)))
     }
 

@@ -9,7 +9,7 @@ re-check before relying on them. Anything not read is marked **UNVERIFIED**. Cod
 
 A small library for recording *who did what* so that the record can later be checked. You define an event type once, emit it in
 one line, and AuditAnt stores it in an append-only trail where every record is chained to the one before. Later, one call
-verifies the trail and says whether anything was changed, removed, reordered or inserted. Secrets never reach the trail
+verifies the trail and says whether anything was changed, reordered or inserted, or is missing between the first record and the stored head. Secrets never reach the trail
 because event types are built on RedactAnt: every field must say whether it is kept, fingerprinted or withheld, and forgetting
 is a compile error. **Easy is the product**: emit and verify are each a few lines, with no required configuration beyond
 "where does it live".
@@ -91,6 +91,7 @@ RedactAnt's fingerprint key).
 |---|---|---|
 | T1 | changing any byte of any record is detected | always |
 | T2 | deleting or inserting a record in the middle, or reordering two, is detected | always |
+| T2b | records missing from the start or end of a stored trail are detected by `SqliteTrail::verify_all`, which compares what it reads with the stored head | the stored head was not also rewritten (T3 covers that case) |
 | T3 | removing records from the **end** is detected | a checkpoint or head hash recorded outside the trail covers them |
 | T4 | rewriting the **whole** trail from some point on is detected | a checkpoint before that point is held where the attacker cannot alter it, **and** the attacker lacks the signing key |
 | T5 | no secret declared `redact`/`fingerprint` is in any record | the author's `keep` claims are right (RedactAnt rule 3: `impl Keep` is the audit point) |

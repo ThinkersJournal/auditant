@@ -4,6 +4,10 @@
 
 - New: `SqliteTrail::prune(&checkpoint, &verifying_key)` removes the records up to a signed checkpoint and stores that checkpoint as the trail's anchor; `anchor()` returns it and `verify_anchored(&verifying_key)` verifies the remaining records from it to the head. `verify_all` on a pruned trail returns the new `Error::Pruned { anchor_seq }`; on a trail that was never pruned it gives the result it always gave.
 
+## 0.8.0 - 2026-12-27 (allocated by pm-assist; behaviour change: verify_all reports a missing or mismatched head)
+
+- `verify_all` now checks the stored head, so a trail with missing records at either end is reported: it returns `Error::Corrupt` where it used to return `Ok`. It also returns `Error::Corrupt` when the record at the head's `seq` is not the one the head's hash names. In versions 0.2.0 through 0.7.1, `verify_all` did not report records deleted from the start or end of the trail.
+
 ## 0.7.3 - 2026-12-26 (allocated by pm-assist; tests and docs, not breaking)
 
 - Plain-file trail tests, mutation record and open-rows update; no API change.

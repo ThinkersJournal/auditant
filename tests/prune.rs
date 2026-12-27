@@ -310,4 +310,29 @@ fn prune_checks_the_chain_below_the_checkpoint_and_removes_nothing_if_it_is_dama
     assert_eq!(t.prune(&cp, &key().1), Err(Error::HashMismatch { seq: 2 }));
     assert!(present(&t, 0));
     assert_eq!(t.anchor().unwrap(), None);
+
+fn a_pruned_trail_whose_last_record_is_not_the_one_the_head_names_is_found() {
+    let d = tempfile::tempdir().unwrap();
+    let t = trail_at(d.path(), 10);
+    t.prune(&cp_at(&t, 5, &key().0), &key().1).unwrap();
+    // a valid record 9 for the same first nine records but another event: it chains, the head does not name it
+    let d2 = tempfile::tempdir().unwrap();
+    let alt = SqliteTrail::open(&d2.path().join("t.db")).unwrap();
+    for i in 0..9 {
+        alt.emit(ev(i)).unwrap();
+    }
+    let mut other = ev(9);
+    other.body = json!({"n": "different"});
+    alt.emit(other).unwrap();
+    let r9 = alt.export_segment(9, 9).unwrap().records.remove(0);
+    // control: the same bytes the store holds for record 9 are what the head names
+    assert_ne!(r9.hash, t.head().unwrap().unwrap().hash);
+    t.raw().delete(&rec_key(9)).unwrap();
+    t.raw()
+        .put_if_absent(&rec_key(9), serde_json::to_vec(&r9).unwrap(), None)
+        .unwrap();
+    assert!(matches!(
+        t.verify_anchored(&key().1),
+        Err(Error::Corrupt(m)) if m.contains("head")
+    ));
 }

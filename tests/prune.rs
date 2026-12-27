@@ -310,7 +310,9 @@ fn prune_checks_the_chain_below_the_checkpoint_and_removes_nothing_if_it_is_dama
     assert_eq!(t.prune(&cp, &key().1), Err(Error::HashMismatch { seq: 2 }));
     assert!(present(&t, 0));
     assert_eq!(t.anchor().unwrap(), None);
+}
 
+#[test]
 fn a_pruned_trail_whose_last_record_is_not_the_one_the_head_names_is_found() {
     let d = tempfile::tempdir().unwrap();
     let t = trail_at(d.path(), 10);

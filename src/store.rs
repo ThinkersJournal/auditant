@@ -394,13 +394,34 @@ impl SqliteTrail {
         cp.verify_trail(&records, key)
     }
 
-    /// Read every record in order and verify the whole trail; returns the head hash.
+    /// Read every record in order and verify the whole trail against the stored head; returns the head hash. A record missing at
+    /// either end, or a record at the head's `seq` whose hash is not the head's, is an error.
     pub fn verify_all(&self) -> Result<Option<String>, Error> {
         let mut records = Vec::new();
         let mut seq = 0;
         while let Some(r) = self.record(seq)? {
             records.push(r);
             seq += 1;
+        }
+        if let Some(h) = self.head()? {
+            // The head names `h.seq`: that record must be there and must be the one the head's hash names. A record past the
+            // head (written, head not yet moved) is not an error here.
+            match records.get(h.seq as usize) {
+                None => {
+                    return Err(Error::Corrupt(format!(
+                        "record {} is missing: the head names seq {}",
+                        records.len(),
+                        h.seq
+                    )));
+                }
+                Some(r) if r.hash != h.hash => {
+                    return Err(Error::Corrupt(format!(
+                        "record {} does not match the head's hash",
+                        h.seq
+                    )));
+                }
+                Some(_) => {}
+            }
         }
         verify(&records)
     }

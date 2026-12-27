@@ -51,7 +51,7 @@ Written 2026-12-18 at main 54c2b36 (0.4.5), persistant 0.30.2. Row 11 (the fenci
 
 ## Row 19, design note: pruning without weakening verification (written 2026-12-21, no code)
 
-**Invariant.** After any prune, `verify_all` still proves every record that remains is intact and chained to what came before it, and a reader can tell a pruned trail from a truncated one. Today `verify_all` starts at genesis (`prev` of record 0 is `GENESIS`), so deleting the oldest records makes it fail at the first remaining record.
+**Invariant.** After any prune, `verify_all` still proves every record that remains is intact and chained to what came before it, and a reader can tell a pruned trail from a truncated one. `verify_all` starts at genesis (`prev` of record 0 is `GENESIS`) and compares what it reads with the stored head, so deleting the oldest records makes it fail with `Corrupt` naming the missing record.
 
 **Design.** Verification starts from a checkpoint-anchored point instead of genesis: a stored anchor (`seq`, `hash`) taken from a signed checkpoint (`Checkpoint`, already stored beside the trail) or from an exported segment whose header head and chain are verified (`Segment`, `verify_segment`). `verify_all` then checks records from the anchor's `seq + 1` forward, using the anchor's hash as the first `prev`, and checks the anchor itself against the signed checkpoint. Nothing is deleted before the segment covering the range is exported and verified, and before a signed checkpoint at the segment's last `seq` is stored.
 

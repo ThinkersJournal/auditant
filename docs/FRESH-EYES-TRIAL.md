@@ -108,3 +108,11 @@ One Sonnet sub-agent (model pinned): three threads, each with its own `SqliteTra
 - Limit: threads in one process on Windows, SQLite only, one agent; the fixed text has not had a third read.
 
 Trial 7, third read (README at the fixes of a54a955): compiled first time, no rustdoc, 3 runs exit 0 (lost races 10, 21 and 7; head seq 30, epoch 2, 31 records, `verify_all` matched the head). Remaining guesses were small and are now in the README: that `emit_fenced` reads the head itself and can be retried in a plain loop after a `Conflict`, and that setting an epoch with `emit_fenced` stores a record. Not stated and not changed: whether `SqliteTrail` is `Send`/`Sync` (the task opens one per thread).
+
+# Trial 12 (2026-12-28), fencing again, from README.md only (daa157c, 0.8.1)
+
+One Sonnet sub-agent (model pinned), a path dependency on a `git archive` of daa157c, only README.md to read. Tasks as in trial 6. Windows.
+
+- Result: compiled first time, no rustdoc; 3 runs exit 0 (the sub-agent's report; I did not re-run them).
+- Gaps named and fixed in the README: `Event` is `Clone` (needed to retry), `Record`'s traits, `BadSignature` is a unit variant, the checkpoint covers the appended record, what a retry of `emit_checkpointed_fenced` does, writers that each use `epoch + 1` supersede each other, and the `Error` sentence reworded. The retry and supersede sentences come from reading `src/store.rs`, not from a run.
+- Limit: one agent, SQLite only, plain-number tokens; the fixed text has not had a second read.

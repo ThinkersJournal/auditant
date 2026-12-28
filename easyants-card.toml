@@ -1,0 +1,8 @@
+name = "AuditAnt"
+sentence = "Structured audit events in an append-only, tamper-evident trail: editing a stored record is detected."
+status = "ready"
+install_url = "https://crates.io/crates/auditant"
+install_snippet = "cargo add auditant serde_json"
+docs = "https://github.com/ThinkersJournal/auditant"
+example_path = "examples/quickstart.rs"
+example_lines = [8, 17]

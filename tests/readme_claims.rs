@@ -112,7 +112,7 @@ fn every_example_asserts_its_result() {
             assert!(src.contains("assert"), "{} has no assert", p.display());
         }
     }
-    assert_eq!(n, 7, "the README lists seven examples");
+    assert_eq!(n, 8, "the README lists eight examples");
 }
 
 const LEASE: [&str; 5] = [

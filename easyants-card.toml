@@ -5,4 +5,4 @@ install_url = "https://crates.io/crates/auditant"
 install_snippet = "cargo add auditant serde_json"
 docs = "https://github.com/ThinkersJournal/auditant"
 example_path = "examples/quickstart.rs"
-example_lines = [8, 17]
+example_lines = [9, 18]

@@ -5,6 +5,7 @@
 use auditant::{Event, MemTrail, verify};
 use serde_json::json;
 
+#[rustfmt::skip] // keeps the lines on the easyants card short
 fn main() {
     let mut trail = MemTrail::default();
     let body = json!({"actor": "u1", "outcome": "ok"});

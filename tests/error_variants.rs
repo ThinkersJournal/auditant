@@ -78,3 +78,29 @@ fn a_checkpoint_interval_of_zero_is_a_store_error() {
         "{e:?}"
     );
 }
+
+#[test]
+fn a_pruned_trail_is_refused_by_verify_all_naming_the_anchor() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = SqliteTrail::open(&dir.path().join("t.db")).unwrap();
+    for i in 0..4 {
+        t.emit(Event {
+            time: format!("2026-12-26T00:00:{i:02}Z"),
+            schema: "t/1".into(),
+            key_id: None,
+            body: json!({"n": i}),
+        })
+        .unwrap();
+    }
+    // control: before pruning, verify_all succeeds
+    assert!(t.verify_all().unwrap().is_some());
+    let key = ed25519_dalek::SigningKey::from_bytes(&[1u8; 32]);
+    let r = t.export_segment(1, 1).unwrap().records.remove(0);
+    let cp = Checkpoint::sign(&r, "2026-12-26T01:00:00Z", &key).unwrap();
+    t.prune(&cp, &key.verifying_key()).unwrap();
+    assert_eq!(t.verify_all(), Err(Error::Pruned { anchor_seq: 1 }));
+    assert_eq!(
+        Error::Pruned { anchor_seq: 1 }.to_string(),
+        "the trail is pruned up to the anchor at seq 1"
+    );
+}

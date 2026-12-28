@@ -43,3 +43,43 @@ pub use export::{Segment, SegmentHeader, segments};
 pub use persistant::registry::Endpoint;
 pub use store::{Head, SqliteTrail};
 pub use typed::typed_event;
+
+/// The plain-file trail is not exported.
+///
+/// ```compile_fail
+/// use auditant::plain::PlainTrail;
+/// ```
+///
+/// Control: a type that is exported resolves the same way.
+///
+/// ```
+/// use auditant::SqliteTrail;
+/// ```
+///
+/// An append returns a `Record`, which is not a `Head`.
+///
+/// ```compile_fail
+/// let mut t = auditant::MemTrail::default();
+/// let r = t.emit(auditant::Event {
+///     time: "2026-12-26T00:00:00Z".into(),
+///     schema: "t/1".into(),
+///     key_id: None,
+///     body: serde_json::json!({}),
+/// }).unwrap().clone();
+/// let _h: auditant::Head = r;
+/// ```
+///
+/// Control: the same program compiles when it keeps the `Record`.
+///
+/// ```
+/// let mut t = auditant::MemTrail::default();
+/// let r = t.emit(auditant::Event {
+///     time: "2026-12-26T00:00:00Z".into(),
+///     schema: "t/1".into(),
+///     key_id: None,
+///     body: serde_json::json!({}),
+/// }).unwrap().clone();
+/// let _r: auditant::Record = r;
+/// ```
+#[cfg(doctest)]
+struct NotExportedAndNotHead;

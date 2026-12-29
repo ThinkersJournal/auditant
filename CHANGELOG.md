@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 - 2026-12-29 (allocated by pm-assist; docs only)
+
+- README: retry, trait and variant details for fenced appends.
+
 ## 0.8.1 - 2026-12-28 (allocated by pm-assist; additive)
 
 - New: `SqliteTrail::prune(&checkpoint, &verifying_key)` removes the records up to a signed checkpoint and stores that checkpoint as the trail's anchor; `anchor()` returns it and `verify_anchored(&verifying_key)` verifies the remaining records from it to the head. `verify_all` on a pruned trail returns the new `Error::Pruned { anchor_seq }`; on a trail that was never pruned it gives the result it always gave.

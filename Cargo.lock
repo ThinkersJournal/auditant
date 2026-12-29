@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "auditant"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "blake3",
  "ed25519-dalek",
